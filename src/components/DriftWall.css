@@ -6,6 +6,7 @@
   overflow: hidden;
   perspective: var(--dw-perspective, 1200px);
   perspective-origin: 50% 50%;
+  contain: layout style;
 }
 
 .drift-wall__plane {
@@ -24,13 +25,12 @@
   position: relative;
   width: calc(var(--dw-tile-w, 140px) + var(--dw-gap, 18px));
   transform-style: preserve-3d;
+  content-visibility: auto;
 }
 
 .drift-wall__track {
   display: flex;
   flex-direction: column;
-  will-change: transform;
-  transform-style: preserve-3d;
 }
 
 .drift-wall__tile {
@@ -40,7 +40,6 @@
   height: calc(var(--dw-tile-h, 220px) + var(--dw-gap, 18px));
   flex: 0 0 auto;
   outline: none;
-  transform-style: preserve-3d;
 }
 
 .drift-wall__inner {
@@ -49,14 +48,9 @@
   display: block;
   border-radius: var(--dw-radius, 14px);
   overflow: hidden;
-  background: #8b5454;
+  background: #8b6b54;
   opacity: var(--dw-dim, 0.5);
-  transform: translateZ(0);
   pointer-events: none;
-  transition:
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .drift-wall__tile img {
@@ -64,8 +58,6 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  filter: grayscale(var(--dw-gray, 0)) saturate(0.8) brightness(0.8);
-  transition: filter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -73,10 +65,9 @@
 .drift-wall__overlay {
   position: absolute;
   inset: 0;
-  background: var(--dw-overlay, rgba(0,0,0,0.5));
+  background: var(--dw-overlay, rgba(0, 0, 0, 0.5));
   opacity: 0.5;
   pointer-events: none;
-  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .drift-wall__tile.is-active .drift-wall__inner,
@@ -84,16 +75,16 @@
   opacity: 1;
   transform: translateZ(var(--dw-lift, 64px));
   box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.7);
-}
-
-.drift-wall__tile.is-active img,
-.drift-wall__tile:focus-visible img {
-  filter: grayscale(0) saturate(1.05) brightness(1);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .drift-wall__tile.is-active .drift-wall__overlay,
 .drift-wall__tile:focus-visible .drift-wall__overlay {
   opacity: 0;
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .drift-wall__tile:focus-visible .drift-wall__inner {
@@ -103,8 +94,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drift-wall__plane,
-  .drift-wall__track {
+  .drift-wall__plane {
     will-change: auto;
+  }
+
+  .drift-wall__tile.is-active .drift-wall__inner,
+  .drift-wall__tile:focus-visible .drift-wall__inner,
+  .drift-wall__tile.is-active .drift-wall__overlay,
+  .drift-wall__tile:focus-visible .drift-wall__overlay {
+    transition: none;
   }
 }

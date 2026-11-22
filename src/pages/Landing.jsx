@@ -9,11 +9,9 @@ const BG_SOURCES = [1, 2, 3, 4, 5, 6].map((n) => ({
   title: `Photo ${n}`
 }));
 
-// Acak urutan dan duplikasi agar tiap kolom isinya beda-beda
 const shuffleItems = (items, count) => {
   const result = [];
   for (let i = 0; i < count; i++) result.push(items[i % items.length]);
-  // Fisher-Yates shuffle with seeded-ish deterministic feel per mount
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
@@ -24,9 +22,7 @@ const shuffleItems = (items, count) => {
 const Landing = () => {
   const navigate = useNavigate();
   const handleStart = () => navigate('/select-method');
-
-  // 30 items acak (10 kolom × ~3 item per kolom) agar tiap baris beda foto
-  const shuffledItems = useMemo(() => shuffleItems(BG_SOURCES, 30), []);
+  const shuffledItems = useMemo(() => shuffleItems(BG_SOURCES, 20), []);
 
   return (
     <div className="min-h-screen h-screen flex flex-col items-center justify-center p-6 text-center relative overflow-hidden bg-[#F7B993]">
@@ -40,9 +36,19 @@ const Landing = () => {
           tileHeight={220}
           speed={30}
           fade={0}
-          dim={0.3}
-          overlayColor="rgba(0, 0, 0, 0.5)"
+          dim={0.35}
+          overlayColor="rgba(0, 0, 0, 0.45)"
           parallax={0}
+        />
+      </div>
+
+      {/* Center glow behind branding */}
+      <div className="absolute inset-0 z-[1] pointer-events-none flex items-center justify-center">
+        <div
+          className="w-[500px] h-[400px] md:w-[700px] md:h-[500px] rounded-full"
+          style={{
+            background: 'radial-gradient(ellipse, rgba(247,185,147,0.85) 0%, rgba(247,185,147,0.4) 45%, transparent 70%)',
+          }}
         />
       </div>
 
@@ -53,12 +59,18 @@ const Landing = () => {
         className="relative z-10 flex flex-col items-center space-y-4 max-w-xl mx-auto"
       >
         <h1
-          className="text-5xl md:text-[64px] font-black text-wood tracking-tight leading-none uppercase font-serif drop-shadow-lg"
-          style={{ textShadow: '0 0 32px rgba(248,229,215,0.55), 0 3px 16px rgba(48,21,14,0.35)' }}
+          className="text-6xl md:text-[80px] font-black text-white tracking-tight leading-none uppercase font-serif"
+          style={{
+            textShadow: '0 0 60px rgba(247,185,147,0.9), 0 0 120px rgba(247,185,147,0.5), 0 4px 24px rgba(48,21,14,0.5)',
+            WebkitTextStroke: '1px rgba(48,21,14,0.15)',
+          }}
         >
           PhotoCoff
         </h1>
-        <p className="text-[9px] md:text-[11px] uppercase tracking-[0.4em] text-wood/70 font-sans font-semibold">
+        <p
+          className="text-[10px] md:text-[12px] uppercase tracking-[0.5em] text-white/90 font-sans font-semibold"
+          style={{ textShadow: '0 2px 12px rgba(48,21,14,0.4)' }}
+        >
           Make a Beautiful Moments with us!
         </p>
 
@@ -67,20 +79,20 @@ const Landing = () => {
             onClick={handleStart}
             whileHover={{ scale: 1.05, backgroundColor: "#FFF0E5" }}
             whileTap={{ scale: 0.98 }}
-            className="group relative inline-flex items-center justify-center gap-2 px-8 py-3 bg-silk text-wood rounded-full font-sans text-[10px] md:text-xs font-bold tracking-widest transition-all shadow-xl shadow-black/30"
+            className="group relative inline-flex items-center justify-center gap-2 px-10 py-3.5 bg-white text-wood rounded-full font-sans text-[11px] md:text-sm font-bold tracking-widest transition-all shadow-2xl shadow-black/25"
           >
             GET STARTED
-            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
           </motion.button>
         </div>
       </motion.div>
 
       {/* Bottom Logo/Icon */}
-      <div className="absolute bottom-12 flex flex-col items-center gap-4 opacity-50 z-10">
-        <div className="w-8 h-8 border border-wood/40 rounded-full flex items-center justify-center p-1.5">
-          <div className="w-full h-full border border-wood/40 rounded-full relative">
+      <div className="absolute bottom-10 flex flex-col items-center gap-4 opacity-40 z-10">
+        <div className="w-8 h-8 border border-white/50 rounded-full flex items-center justify-center p-1.5">
+          <div className="w-full h-full border border-white/50 rounded-full relative">
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-1 h-1 bg-wood/40 rounded-full" />
+              <div className="w-1 h-1 bg-white/50 rounded-full" />
             </div>
           </div>
         </div>

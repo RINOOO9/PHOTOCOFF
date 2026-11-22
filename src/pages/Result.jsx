@@ -37,7 +37,7 @@ const TABS = [
 const Result = () => {
   const resultRef = useRef(null);
   const navigate = useNavigate();
-  const { photos, photoCount, frame, framePhotosMapping, resetAll, liveClips } = usePhotography();
+  const { photos, photoCount, frame, framePhotosMapping, resetAll, liveClips, processedFrameUrl } = usePhotography();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [isWhatsAppFormOpen, setIsWhatsAppFormOpen] = useState(false);
@@ -51,8 +51,13 @@ const Result = () => {
   const [gifIndex, setGifIndex] = useState(0);
 
   useEffect(() => {
-    chromaKeyFrame(getFrameImagePath(frame)).then(setProcessedFrame);
-  }, [frame]);
+    // Pakai hasil chroma key dari SelectFrame jika sudah ada, fallback proses ulang
+    if (processedFrameUrl) {
+      setProcessedFrame(processedFrameUrl);
+    } else {
+      chromaKeyFrame(getFrameImagePath(frame)).then(setProcessedFrame);
+    }
+  }, [frame, processedFrameUrl]);
 
   // GIF auto-slideshow timer (no frame)
   useEffect(() => {

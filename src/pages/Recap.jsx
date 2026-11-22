@@ -31,7 +31,7 @@ const Recap = () => {
   const navigate = useNavigate();
   const {
     photos, photoCount, frame, framePhotosMapping,
-    liveClips, deletedPhotos, retakenPhotos, resetAll,
+    liveClips, deletedPhotos, retakenPhotos, resetAll, processedFrameUrl,
   } = usePhotography();
 
   // Output preview state
@@ -60,7 +60,7 @@ const Recap = () => {
   useEffect(() => {
     if (!hasPhotos) return;
     let cancelled = false;
-    chromaKeyFrame(getFrameImagePath(frame)).then(async (keyed) => {
+    const processAndCompose = async (keyed) => {
       if (cancelled) return;
       setProcessedFrame(keyed);
       try {
@@ -69,7 +69,13 @@ const Recap = () => {
       } catch {
         /* preview photo optional */
       }
-    });
+    };
+    // Pakai hasil chroma key dari SelectFrame jika sudah ada
+    if (processedFrameUrl) {
+      processAndCompose(processedFrameUrl);
+    } else {
+      chromaKeyFrame(getFrameImagePath(frame)).then(processAndCompose);
+    }
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasPhotos]);

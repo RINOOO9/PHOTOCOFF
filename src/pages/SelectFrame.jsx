@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
+import { chromaKeyFrame } from '../utils/frameUtils';
 import { X, Check } from 'lucide-react';
 
 // Replace green pixels with white for preview thumbnails
@@ -38,7 +39,7 @@ const FRAMES = [
 
 const SelectFrame = () => {
   const navigate = useNavigate();
-  const { photos, photoCount, frame, setFrame, setFramePhotosMapping } = usePhotography();
+  const { photos, photoCount, frame, setFrame, setFramePhotosMapping, setProcessedFrameUrl } = usePhotography();
 
   // Filter frames by supported photo slot count
   const filteredFrames = FRAMES.filter(f => f.slots === photoCount);
@@ -65,11 +66,17 @@ const SelectFrame = () => {
     });
   }, []);
 
-  const handleSelect = (frameId) => {
+  const handleSelect = async (frameId) => {
     setSelectedFrame(frameId);
     setFrame(frameId);
     const defaultMapping = [...Array(photoCount)].map((_, i) => i);
     setFramePhotosMapping(defaultMapping);
+    // Chroma key frame sekarang (green→transparent) sebelum masuk Result
+    const frameData = FRAMES.find(f => f.id === frameId);
+    if (frameData) {
+      const processed = await chromaKeyFrame(frameData.image);
+      setProcessedFrameUrl(processed);
+    }
     navigate('/result');
   };
 
@@ -79,9 +86,15 @@ const SelectFrame = () => {
     setIsModalOpen(true);
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setFrame(activeFrameId);
     setFramePhotosMapping(photoMapping);
+    // Chroma key frame sekarang (green→transparent) sebelum masuk Result
+    const frameData = FRAMES.find(f => f.id === activeFrameId);
+    if (frameData) {
+      const processed = await chromaKeyFrame(frameData.image);
+      setProcessedFrameUrl(processed);
+    }
     setIsModalOpen(false);
     navigate('/result');
   };
