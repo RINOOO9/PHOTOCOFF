@@ -12,6 +12,8 @@ export const PhotographyProvider = ({ children }) => {
   const [deletedPhotos, setDeletedPhotos] = useState([]);
   const [retakenPhotos, setRetakenPhotos] = useState([]);
   const [liveClips, setLiveClips] = useState([]);
+  const [printNote, setPrintNote] = useState('');
+  const [showDate, setShowDate] = useState(true);
 
   const addDeletedPhoto = (photoData) => {
     setDeletedPhotos(prev => [...prev, photoData]);
@@ -30,6 +32,8 @@ export const PhotographyProvider = ({ children }) => {
     setDeletedPhotos([]);
     setRetakenPhotos([]);
     setLiveClips([]);
+    setPrintNote('');
+    setShowDate(true);
   };
 
   return (
@@ -42,6 +46,8 @@ export const PhotographyProvider = ({ children }) => {
       deletedPhotos, addDeletedPhoto,
       retakenPhotos, addRetakenPhoto,
       liveClips, setLiveClips,
+      printNote, setPrintNote,
+      showDate, setShowDate,
       resetAll
     }}>
       {children}

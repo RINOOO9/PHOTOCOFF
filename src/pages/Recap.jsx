@@ -1,514 +1,301 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  RotateCcw, Camera, Trash2, RefreshCw, Film, Sparkles, Heart,
-  Download, Play, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle,
-} from 'lucide-react';
+import { Camera, Download, Loader2, Check, Play, Image as ImageIcon, Film } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
+import PrintPreview from '../components/PrintPreview';
 import {
-  FRAME_CONFIGS,
-  getFrameImagePath,
   composeCanvas,
   composePlainCanvas,
   generateGifVideo,
+  getCaptionText,
+  getPhotoShape,
   downloadDataUrl,
   downloadBlobUrl,
 } from '../utils/frameUtils';
 
-const handleDownloadSingle = (dataUrl, name) => {
-  downloadDataUrl(dataUrl, `${name}-${Date.now()}.jpg`);
-};
-
 const TABS = [
-  { id: 'live', label: 'Live Photo', icon: Play },
+  { id: 'live', label: 'Live', icon: Play },
   { id: 'photo', label: 'Photo', icon: ImageIcon },
   { id: 'gif', label: 'GIF', icon: Film },
 ];
+
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+const fileName = (name, ext) => `photocoff-${name}-${Date.now()}.${ext}`;
+
+const savePose = (src, name) => downloadDataUrl(src, fileName(name, 'jpg'));
+
+const SaveIconButton = ({ label, onClick, disabled, className = '' }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    aria-label={label}
+    title={label}
+    className={`flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${className}`}
+  >
+    <Download className="w-5 h-5" strokeWidth={2.25} />
+  </button>
+);
 
 const Recap = () => {
   const navigate = useNavigate();
   const {
     photos, photoCount, frame, framePhotosMapping,
-    liveClips, deletedPhotos, retakenPhotos, resetAll,
+    liveClips, deletedPhotos, retakenPhotos, resetAll, printNote, showDate,
   } = usePhotography();
 
-  // Output preview state
-  const [activeTab, setActiveTab] = useState('live');
-  const [gifIndex, setGifIndex] = useState(0);
-
-  // Save-all state
-  const [saveState, setSaveState] = useState('idle'); // idle | saving | done | error
-  const [saveStep, setSaveStep] = useState('');
-  const [toast, setToast] = useState('');
-
-  const hasPhotos = photos && photos.length > 0;
   const savedClips = (liveClips || []).filter(Boolean);
   const hasLive = savedClips.length > 0;
-  const configs = FRAME_CONFIGS[frame] || FRAME_CONFIGS.frame3_1;
+  const hasPhotos = photos && photos.length > 0;
+  const { ratio } = getPhotoShape(photoCount);
 
-  // Duplicated photos for frame slots (left+right)
-  const duplicatedPhotos = [];
-  for (let i = 0; i < photoCount; i++) {
-    const mi = framePhotosMapping?.[i] ?? i;
-    duplicatedPhotos.push(photos[mi]); duplicatedPhotos.push(photos[mi]);
-  }
+  const [activeTab, setActiveTab] = useState(hasLive ? 'live' : 'photo');
+  const [gifIndex, setGifIndex] = useState(0);
+  const [saving, setSaving] = useState(''); // nama output yang sedang disimpan
+  const [toast, setToast] = useState('');
 
-  // GIF slideshow timer (plain photos, tanpa frame)
   useEffect(() => {
-    if (activeTab !== 'gif' || !hasPhotos || photos.length <= 1) return;
-    const timer = setInterval(() => {
-      setGifIndex(prev => (prev + 1) % photos.length);
-    }, 700);
+    if (activeTab !== 'gif' || photos.length <= 1) return;
+    const timer = setInterval(() => setGifIndex(prev => (prev + 1) % photos.length), 700);
     return () => clearInterval(timer);
-  }, [activeTab, hasPhotos, photos]);
+  }, [activeTab, photos.length]);
 
-  const frameImage = getFrameImagePath(frame);
-
-  const isLiveTab = activeTab === 'live';
-  const isPhotoTab = activeTab === 'photo';
-  const isGifTab = activeTab === 'gif';
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(''), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const handleStartOver = () => { resetAll(); navigate('/'); };
 
-  // Unduh output Photo (frame) — dipakai tombol per-section & Save All
-  const downloadPhotoOutput = async () => {
-    const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping);
-    downloadDataUrl(canvas.toDataURL('image/png', 1.0), `photocoff-${Date.now()}.png`);
+  const savePhoto = async () => {
+    const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, getCaptionText(printNote, showDate));
+    downloadDataUrl(canvas.toDataURL('image/png'), fileName('print', 'png'));
   };
 
-  // Unduh semua output ke galeri: Photo (frame) → GIF (video) → Live Photo (clips)
-  const handleSaveAll = async () => {
-    if (saveState === 'saving') return;
-    try {
-      setSaveState('saving');
-
-      setSaveStep('Photo');
-      await downloadPhotoOutput();
-      await new Promise(r => setTimeout(r, 600));
-
-      setSaveStep('GIF');
-      try {
-        const blob = await generateGifVideo(photos);
-        downloadBlobUrl(URL.createObjectURL(blob), `photocoff-gif-${Date.now()}.webm`);
-      } catch {
-        // Fallback: simpan tiap frame foto secara terpisah (kotak 4:3)
-        for (let i = 0; i < photos.length; i++) {
-          const canvas = await composePlainCanvas(photos[i], 1280, 960);
-          downloadDataUrl(canvas.toDataURL('image/png', 1.0), `photocoff-gif-frame-${i + 1}-${Date.now()}.png`);
-          await new Promise(r => setTimeout(r, 400));
-        }
-      }
-      await new Promise(r => setTimeout(r, 600));
-
-      setSaveStep('Live Photo');
-      if (hasLive) {
-        for (let i = 0; i < savedClips.length; i++) {
-          downloadBlobUrl(savedClips[i], `photocoff-live-${i + 1}-${Date.now()}.webm`);
-          await new Promise(r => setTimeout(r, 600));
-        }
-      }
-
-      setSaveState('done');
-      setToast('All outputs saved to your gallery!');
-      setTimeout(() => { setToast(''); setSaveState('idle'); }, 3000);
-    } catch (err) {
-      console.error('Save all error:', err);
-      setSaveState('error');
-      setToast('Something went wrong. Please try again.');
-      setTimeout(() => { setToast(''); setSaveState('idle'); }, 3000);
-    } finally {
-      setSaveStep('');
+  const saveLive = async () => {
+    for (let i = 0; i < savedClips.length; i++) {
+      if (i > 0) await wait(600);
+      downloadBlobUrl(savedClips[i], fileName(`live-${i + 1}`, 'webm'));
     }
   };
 
-  // Combine deleted and retaken photos into unselected list
-  const unselectedPhotos = [
-    ...(deletedPhotos || []).map((p, i) => ({ src: p, label: `Deleted #${i + 1}`, type: 'deleted' })),
-    ...(retakenPhotos || []).map((p, i) => ({ src: p, label: `Retaken #${i + 1}`, type: 'retaken' })),
+  const saveGif = async () => {
+    try {
+      const blob = await generateGifVideo(photos, ratio);
+      downloadBlobUrl(URL.createObjectURL(blob), fileName('gif', 'webm'));
+    } catch {
+      // Browser tidak bisa merekam video: simpan tiap foto secara terpisah
+      for (let i = 0; i < photos.length; i++) {
+        const canvas = await composePlainCanvas(photos[i], ratio);
+        downloadDataUrl(canvas.toDataURL('image/png'), fileName(`gif-frame-${i + 1}`, 'png'));
+        await wait(400);
+      }
+    }
+  };
+
+  const outputs = [
+    { id: 'photo', name: 'Framed photo', detail: 'PNG, ready to print', save: savePhoto },
+    ...(hasLive ? [{ id: 'live', name: 'Live photos', detail: `${savedClips.length} video clip${savedClips.length > 1 ? 's' : ''}`, save: saveLive }] : []),
+    { id: 'gif', name: 'GIF', detail: 'All your poses in one short video', save: saveGif },
   ];
 
-  return (
-    <div className="min-h-screen bg-silk text-wood font-sans py-6 sm:py-10 md:py-16 px-4 sm:px-6 relative overflow-y-auto flex flex-col items-center justify-start">
-      {/* Decorative background image */}
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0"
-        style={{ backgroundImage: "url('/bg_soft.webp')" }}
-      />
+  const runSave = async (items, doneMessage) => {
+    if (saving) return;
+    try {
+      for (const [i, item] of items.entries()) {
+        if (i > 0) await wait(600);
+        setSaving(item.name);
+        await item.save();
+      }
+      setToast(doneMessage);
+    } catch (err) {
+      console.error('Save error:', err);
+      setToast('That did not save. Please try again.');
+    } finally {
+      setSaving('');
+    }
+  };
 
-      <div className="max-w-4xl w-full space-y-8 sm:space-y-12 relative z-10">
+  const outtakes = [
+    ...(deletedPhotos || []).map(src => ({ src, label: 'Deleted' })),
+    ...(retakenPhotos || []).map(src => ({ src, label: 'Retaken' })),
+  ];
 
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="text-center space-y-2 sm:space-y-3"
-        >
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 bg-wood/5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#91545B] border border-wood/5">
-            <Sparkles className="w-3 h-3 text-[#91545B]" />
-            Session Complete
-          </div>
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-serif font-bold text-wood tracking-tight">
-            Digital Recap &amp; Memory
-          </h1>
-          <p className="text-wood/65 text-xs sm:text-sm max-w-md mx-auto font-sans leading-relaxed">
-            Save all your outputs — Live Photo, framed Photo, and GIF — straight to your gallery below.
-          </p>
-          <div className="h-[1px] w-12 bg-[#91545B]/30 mx-auto mt-4" />
-        </motion.div>
-
-        {!hasPhotos ? (
-          /* Empty Session State */
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-[#FAF0E6]/90 rounded-[28px] p-8 text-center border border-wood/10 max-w-md mx-auto shadow-xl space-y-6"
+  if (!hasPhotos) {
+    return (
+      <div className="bg-fabric min-h-screen flex items-center justify-center px-5">
+        <div className="max-w-md text-center space-y-5">
+          <h1 className="font-display text-4xl sm:text-5xl leading-[1.05] text-star">No photos here yet</h1>
+          <p className="text-lg text-wood/80">Photos only show up in the browser that took them. Start a session to make some.</p>
+          <button
+            type="button"
+            onClick={handleStartOver}
+            className="inline-flex items-center gap-2.5 h-14 px-8 stitched rounded-full bg-star hover:bg-[#7d0a20] text-white text-lg font-bold transition-colors cursor-pointer"
           >
-            <div className="w-16 h-16 rounded-full bg-[#FCE6DF] flex items-center justify-center mx-auto text-[#91545B]">
-              <Film className="w-8 h-8" strokeWidth={1.5} />
+            <Camera className="w-5 h-5" strokeWidth={2.25} />
+            Start a session
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative min-h-screen text-wood">
+      <div className="bg-fabric fixed inset-0" aria-hidden="true" />
+
+      <main className="relative">
+        {/* Hasil cetak + simpan */}
+        <section className="mx-auto max-w-[1040px] min-h-screen px-5 pt-24 pb-14 lg:py-10 grid gap-10 lg:gap-16 lg:grid-cols-[auto_400px] lg:justify-center items-center">
+          <div className="flex flex-col items-center gap-6">
+            <motion.div
+              initial={{ opacity: 0, y: -40, rotate: 3 }}
+              animate={{ opacity: 1, y: 0, rotate: -2 }}
+              transition={{ type: 'spring', stiffness: 120, damping: 14 }}
+              className="relative bg-white p-3 sm:p-4 shadow-[0_2px_0_rgba(48,21,14,0.12),0_22px_44px_rgba(48,21,14,0.28)]"
+            >
+              <span className="bg-plaid absolute z-10 -top-4 left-1/2 w-32 h-8 -ml-16 rotate-2 shadow-[0_2px_4px_rgba(48,21,14,0.25)]" aria-hidden="true" />
+              <PrintPreview
+                tab={activeTab}
+                gifIndex={gifIndex}
+                className={activeTab === 'gif' ? 'w-[min(74vw,400px)]' : 'h-[min(66vh,105vw)] lg:h-[70vh] max-h-[640px]'}
+              />
+            </motion.div>
+
+            <div className="flex p-1 gap-1 rounded-full bg-white shadow-[0_6px_18px_rgba(48,21,14,0.14)]" role="group" aria-label="Preview type">
+              {TABS.filter(tab => tab.id !== 'live' || hasLive).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  aria-pressed={activeTab === id}
+                  className={`inline-flex items-center gap-2 h-11 px-5 rounded-full text-base font-semibold transition-colors cursor-pointer ${activeTab === id ? 'bg-denim text-white' : 'text-wood/75 hover:bg-flax/60'}`}
+                >
+                  <Icon className="w-4 h-4" strokeWidth={2.25} />
+                  {label}
+                </button>
+              ))}
             </div>
+          </div>
+
+          {/* Di HP teks berada di atas kertas putih supaya terbaca di atas motif */}
+          <div className="space-y-6 w-full max-w-[460px] mx-auto lg:mx-0 max-lg:bg-white max-lg:rounded-[28px] max-lg:p-5 max-lg:pt-6 max-lg:shadow-[0_14px_34px_rgba(48,21,14,0.2)]">
             <div className="space-y-2">
-              <h2 className="text-2xl font-serif font-bold">No Photos Found</h2>
-              <p className="text-sm text-wood/65 leading-relaxed font-sans">
-                It looks like you don&apos;t have any photos from this session yet. Let&apos;s take some beautiful shots!
+              <h1 className="font-display text-[38px] sm:text-[46px] leading-[1.04] text-star lg:max-w-[270px]">Your prints are ready</h1>
+              <p className="text-lg text-wood/80">
+                {photos.length} poses, {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
               </p>
             </div>
-            <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={handleStartOver}
-              className="w-full py-3.5 bg-[#30150E] text-white rounded-full font-bold uppercase tracking-widest text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer hover:bg-[#200e09] transition-colors font-sans"
+
+            <button
+              type="button"
+              onClick={() => runSave(outputs, 'Everything is saved')}
+              disabled={Boolean(saving)}
+              className="stitched w-full h-16 rounded-full bg-star hover:bg-[#7d0a20] disabled:hover:bg-star text-white text-lg font-bold inline-flex items-center justify-center gap-3 shadow-[0_10px_22px_rgba(156,18,48,0.32)] transition-colors cursor-pointer disabled:cursor-wait"
             >
-              <Camera className="w-4 h-4" />
-              START SESSION
-            </motion.button>
-          </motion.div>
-        ) : (
-          <div className="space-y-8 sm:space-y-12 max-w-2xl mx-auto w-full">
+              {saving ? <Loader2 className="w-6 h-6 animate-spin" /> : <Download className="w-6 h-6" strokeWidth={2.25} />}
+              {saving ? `Saving ${saving.toLowerCase().replace('gif', 'GIF')}...` : 'Save everything'}
+            </button>
 
-            {/* Save All to Gallery */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.05 }}
-              className="bg-[#30150E] text-white rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 shadow-[0_20px_50px_rgba(48,21,14,0.2)] flex flex-col items-center text-center gap-4"
-            >
-              <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">
-                {saveState === 'saving' ? (
-                  <Loader2 className="w-6 h-6 animate-spin" />
-                ) : saveState === 'done' ? (
-                  <CheckCircle2 className="w-6 h-6 text-green-400" />
-                ) : saveState === 'error' ? (
-                  <AlertCircle className="w-6 h-6 text-red-400" />
-                ) : (
-                  <Download className="w-6 h-6" />
-                )}
-              </div>
-              <div>
-                <h2 className="text-xl sm:text-2xl font-serif font-bold">Save All to Gallery</h2>
-                <p className="text-[10px] sm:text-xs text-white/60 mt-1 font-sans">
-                  1 framed photo + 1 GIF video {hasLive ? `+ ${savedClips.length} live clip${savedClips.length > 1 ? 's' : ''}` : ''} will be downloaded.
-                </p>
-              </div>
-              <motion.button
-                whileHover={{ scale: saveState === 'saving' ? 1 : 1.02 }}
-                whileTap={{ scale: saveState === 'saving' ? 1 : 0.98 }}
-                onClick={handleSaveAll}
-                className={`w-full max-w-xs py-3.5 rounded-full font-bold uppercase tracking-widest text-[10px] sm:text-xs shadow-lg flex items-center justify-center gap-2 font-sans transition-colors ${
-                  saveState === 'saving'
-                    ? 'bg-white/20 text-white/70 cursor-not-allowed'
-                    : 'bg-[#91545B] hover:bg-[#7a4249] text-white cursor-pointer'
-                }`}
-              >
-                {saveState === 'saving' ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    SAVING {saveStep.toUpperCase()}...
-                  </>
-                ) : saveState === 'done' ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    ALL SAVED!
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4" />
-                    DOWNLOAD ALL OUTPUTS
-                  </>
-                )}
-              </motion.button>
-            </motion.div>
-
-            {/* Output Preview Panel (3 tabs) */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-              className="bg-[#FAF0E6]/95 rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 border border-wood/10 shadow-[0_15px_35px_rgba(48,21,14,0.04)] flex flex-col items-center"
-            >
-              {/* Tab switcher */}
-              <div className="flex bg-[#EFE6DC] rounded-full p-1 gap-1 mb-5">
-                {TABS.map(tab => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  const disabled = tab.id === 'live' && !hasLive;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => !disabled && setActiveTab(tab.id)}
-                      disabled={disabled}
-                      className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.1em] transition-all cursor-pointer ${
-                        isActive ? 'bg-[#30150E] text-white shadow-md' : disabled ? 'text-wood/25 cursor-not-allowed' : 'text-wood/60 hover:text-wood hover:bg-white/50'
-                      }`}
-                    >
-                      <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Preview area */}
-              <div className={`relative w-full max-w-[360px] mx-auto ${isGifTab ? 'aspect-[4/3] max-w-[480px]' : 'aspect-[2/3]'} bg-wood/5 overflow-hidden rounded-lg shadow-inner`}>
-                {/* Live Photo: clips in their frame slots */}
-                {isLiveTab && configs.map((config, slotIndex) => {
-                  const photoSlot = Math.floor(slotIndex / 2);
-                  const clipIndex = framePhotosMapping?.[photoSlot] ?? photoSlot;
-                  const clipSrc = hasLive && liveClips[clipIndex] ? liveClips[clipIndex] : null;
-                  if (!clipSrc) return null;
-                  return (
-                    <div
-                      key={slotIndex}
-                      style={{ position: 'absolute', top: config.top, left: config.left, width: config.width, height: config.height, zIndex: 0 }}
-                      className="overflow-hidden"
-                    >
-                      <video src={clipSrc} className="w-full h-full object-cover" autoPlay loop muted playsInline preload="auto" />
-                    </div>
-                  );
-                })}
-                {isLiveTab && (
-                  <img src={frameImage} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
-                )}
-
-                {/* Photo: framed composition */}
-                {isPhotoTab && duplicatedPhotos.map((src, index) => {
-                  const config = configs[index];
-                  if (!src || !config) return null;
-                  return (
-                    <div
-                      key={index}
-                      style={{ position: 'absolute', top: config.top, left: config.left, width: config.width, height: config.height, zIndex: 1 }}
-                      className="overflow-hidden"
-                    >
-                      <img src={src} className="w-full h-full object-cover" alt={`Slot ${index + 1}`} />
-                    </div>
-                  );
-                })}
-                {isPhotoTab && (
-                  <img src={frameImage} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
-                )}
-
-                {/* GIF: plain full-screen photo cycling */}
-                {isGifTab && photos[gifIndex] && (
-                  <img
-                    src={photos[gifIndex]}
-                    className="absolute inset-0 w-full h-full object-cover"
-                    alt={`GIF ${gifIndex + 1}`}
-                  />
-                )}
-              </div>
-
-              {/* Per-output download button */}
-              <div className="w-full pt-5 mt-5 border-t border-wood/10 flex justify-center">
-                {isLiveTab && (
-                  <button
-                    onClick={() => {
-                      savedClips.forEach((clip, i) => {
-                        setTimeout(() => downloadBlobUrl(clip, `photocoff-live-${i + 1}-${Date.now()}.webm`), i * 600);
-                      });
-                    }}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[#30150E] text-white rounded-full font-bold uppercase tracking-widest text-[10px] cursor-pointer hover:bg-[#200e09] transition-colors font-sans"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Download {savedClips.length} Live Clip{savedClips.length > 1 ? 's' : ''}
-                  </button>
-                )}
-                {isPhotoTab && (
-                  <button
-                    onClick={downloadPhotoOutput}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[#30150E] text-white rounded-full font-bold uppercase tracking-widest text-[10px] cursor-pointer hover:bg-[#200e09] transition-colors font-sans"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Download Framed Photo
-                  </button>
-                )}
-                {isGifTab && (
-                  <button
-                    onClick={async () => {
-                      const blob = await generateGifVideo(photos);
-                      downloadBlobUrl(URL.createObjectURL(blob), `photocoff-gif-${Date.now()}.webm`);
-                    }}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[#30150E] text-white rounded-full font-bold uppercase tracking-widest text-[10px] cursor-pointer hover:bg-[#200e09] transition-colors font-sans"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Download GIF (Video)
-                  </button>
-                )}
-              </div>
-            </motion.div>
-
-            {/* Selected Photos Gallery (individual download) */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="bg-[#FAF0E6]/95 rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 md:p-8 border border-wood/10 shadow-[0_20px_50px_rgba(48,21,14,0.04)] space-y-6"
-            >
-              <div className="pb-4 border-b border-wood/10">
-                <h3 className="text-lg sm:text-xl font-bold font-serif text-wood">
-                  Selected Layout Photos
-                </h3>
-                <p className="text-[10px] sm:text-xs text-wood/60 font-sans mt-0.5">
-                  These photos are featured in your chosen frame layout.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-                {photos.map((src, index) => (
-                  <div
-                    key={index}
-                    className="group relative bg-white p-2 rounded-xl shadow-xs border border-wood/5 overflow-hidden flex flex-col gap-2 transition-all duration-300"
-                  >
-                    <div className="aspect-[3/4] w-full rounded-lg overflow-hidden bg-wood/5 relative">
-                      <img
-                        src={src}
-                        className="w-full h-full object-cover grayscale-[0.02]"
-                        alt={`Selected ${index + 1}`}
-                      />
-                    </div>
-
-                    {/* Action Panel */}
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-[8px] sm:text-[9px] font-sans font-bold text-wood/40 uppercase tracking-widest">
-                        PHOTO #{index + 1}
-                      </span>
-                      <button
-                        onClick={() => handleDownloadSingle(src, `selected-${index + 1}`)}
-                        className="p-1 bg-[#FAF0E6] hover:bg-[#F3A0AA]/20 text-[#91545B] hover:text-[#7a4249] rounded-md transition-colors cursor-pointer"
-                        title="Download Photo"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+            <ul className="lg:bg-white lg:rounded-[22px] lg:px-5 py-1 divide-y divide-wood/10 lg:shadow-[0_10px_26px_rgba(48,21,14,0.12)]">
+              {outputs.map(output => (
+                <li key={output.id} className="flex items-center justify-between gap-4 py-3.5">
+                  <div className="min-w-0">
+                    <p className="text-lg font-bold leading-tight">{output.name}</p>
+                    <p className="text-[15px] text-wood/70">{output.detail}</p>
                   </div>
+                  <SaveIconButton
+                    label={`Save ${output.name}`}
+                    onClick={() => runSave([output], `${output.name} saved`)}
+                    disabled={Boolean(saving)}
+                    className="bg-flax text-wood hover:bg-denim hover:text-white"
+                  />
+                </li>
+              ))}
+            </ul>
+
+            <p className="text-[15px] text-wood/75">Save before you leave. Your photos disappear when this tab is closed.</p>
+          </div>
+        </section>
+
+        {/* Pose terpilih sebagai rol film */}
+        <section className="bg-denim text-white py-10 sm:py-14">
+          <h2 className="font-display text-3xl sm:text-4xl px-5 mx-auto max-w-[1040px] mb-6">Every pose you kept</h2>
+          <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="w-max min-w-full bg-[#141a33]">
+              <div className="film-holes" aria-hidden="true" />
+              <div className="flex justify-center gap-3 px-5">
+                {photos.map((src, index) => (
+                  <figure key={index} className="film-frame relative flex-shrink-0 rounded-[6px] overflow-hidden" style={{ aspectRatio: ratio, '--ratio': ratio, '--count': photos.length }}>
+                    <img src={src} className="w-full h-full object-cover" alt={`Pose ${index + 1}`} />
+                    <SaveIconButton
+                      label={`Save pose ${index + 1}`}
+                      onClick={() => savePose(src, `pose-${index + 1}`)}
+                      className="absolute right-2 bottom-2 bg-white text-wood hover:bg-star hover:text-white"
+                    />
+                  </figure>
                 ))}
               </div>
-            </motion.div>
-
-            {/* Unselected Photos (Deleted & Retaken) */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-              className="bg-[#FAF0E6]/95 rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 md:p-8 border border-wood/10 shadow-[0_20px_50px_rgba(48,21,14,0.04)] space-y-6"
-            >
-              <div className="pb-4 border-b border-wood/10">
-                <h3 className="text-lg sm:text-xl font-bold font-serif text-wood">
-                  Saves from Studio (Unused Poses)
-                </h3>
-                <p className="text-[10px] sm:text-xs text-wood/60 font-sans mt-0.5">
-                  These photos were deleted or retaken, but you can still download them here!
-                </p>
-              </div>
-
-              {unselectedPhotos.length === 0 ? (
-                <div className="py-10 text-center text-wood/40 font-sans text-xs uppercase tracking-widest">
-                  No unselected photos in this session.
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-                  {unselectedPhotos.map((item, index) => (
-                    <div
-                      key={index}
-                      className="group relative bg-white p-2 rounded-xl shadow-xs border border-wood/5 overflow-hidden flex flex-col gap-2 transition-all duration-300"
-                    >
-                      <div className="aspect-[3/4] w-full rounded-lg overflow-hidden bg-wood/5 relative">
-                        <img
-                          src={item.src}
-                          className="w-full h-full object-cover grayscale-[0.05]"
-                          alt={item.label}
-                        />
-
-                        {/* Status Label Overlay */}
-                        <div className="absolute top-2 left-2">
-                          {item.type === 'deleted' ? (
-                            <span className="text-[7px] sm:text-[8px] bg-red-500 text-white font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shadow-sm flex items-center gap-0.5">
-                              <Trash2 className="w-2.5 h-2.5" />
-                              Deleted
-                            </span>
-                          ) : (
-                            <span className="text-[7px] sm:text-[8px] bg-amber-500 text-white font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shadow-sm flex items-center gap-0.5">
-                              <RefreshCw className="w-2.5 h-2.5" />
-                              Retaken
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Action Panel */}
-                      <div className="flex items-center justify-between mt-1">
-                        <span className="text-[8px] sm:text-[9px] font-sans font-bold text-wood/40 uppercase tracking-widest">
-                          {item.label}
-                        </span>
-                        <button
-                          onClick={() => handleDownloadSingle(item.src, item.type === 'deleted' ? `deleted-${index + 1}` : `retaken-${index + 1}`)}
-                          className="p-1 bg-[#FAF0E6] hover:bg-[#F3A0AA]/20 text-[#91545B] hover:text-[#7a4249] rounded-md transition-colors cursor-pointer"
-                          title="Download Photo"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </motion.div>
-
-            {/* Start New Session */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.35 }}
-              className="flex flex-col items-center space-y-3 pb-4"
-            >
-              <p className="text-[10px] sm:text-xs text-[#725A54] leading-relaxed font-sans text-center">
-                Finished saving your photos? Start a fresh session to capture more memories!
-              </p>
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleStartOver}
-                className="w-full max-w-xs py-3 bg-gradient-to-r from-[#91545B] to-[#530F0E] text-white rounded-full font-bold uppercase tracking-widest text-[10px] sm:text-xs shadow-[0_8px_20px_rgba(145,84,91,0.25)] flex items-center justify-center gap-2 cursor-pointer font-sans"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                START NEW SESSION
-              </motion.button>
-            </motion.div>
+              <div className="film-holes" aria-hidden="true" />
+            </div>
           </div>
-        )}
-      </div>
+        </section>
 
-      {/* Toast */}
+        {/* Foto yang dihapus / diulang */}
+        {outtakes.length > 0 && (
+          <section className="bg-flax py-10 sm:py-14 px-5">
+            <div className="mx-auto max-w-[1040px]">
+              <h2 className="font-display text-3xl sm:text-4xl text-wood">Outtakes</h2>
+              <p className="text-lg text-wood/80 mt-1 mb-8">You skipped these, but they are still yours to keep.</p>
+              <div className="flex flex-wrap gap-x-5 gap-y-7 sm:gap-x-8">
+                {outtakes.map((item, index) => (
+                  <figure
+                    key={index}
+                    className={`bg-white p-2.5 pb-2 w-[calc(50%-10px)] sm:w-[220px] shadow-[0_10px_22px_rgba(48,21,14,0.2)] ${['-rotate-2', 'rotate-1', '-rotate-1', 'rotate-2'][index % 4]}`}
+                  >
+                    <img src={item.src} className="w-full object-cover" style={{ aspectRatio: ratio }} alt={`${item.label} photo`} />
+                    <figcaption className="flex items-center justify-between pt-2 pl-1 text-base font-semibold">
+                      {item.label}
+                      <SaveIconButton
+                        label={`Save ${item.label.toLowerCase()} photo`}
+                        onClick={() => savePose(item.src, `outtake-${index + 1}`)}
+                        className="text-wood hover:bg-star hover:text-white"
+                      />
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <div className="bg-plaid h-12 sm:h-16" aria-hidden="true" />
+        <section className="bg-star text-white px-5 py-12 sm:py-16 text-center space-y-6">
+          <h2 className="font-display text-4xl sm:text-5xl leading-[1.05]">One more round?</h2>
+          <button
+            type="button"
+            onClick={handleStartOver}
+            className="inline-flex items-center gap-2.5 h-14 px-8 stitched rounded-full bg-white text-star hover:bg-flax text-lg font-bold transition-colors cursor-pointer"
+          >
+            <Camera className="w-5 h-5" strokeWidth={2.25} />
+            Start a new session
+          </button>
+        </section>
+      </main>
+
       <AnimatePresence>
         {toast && (
           <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            className="fixed bottom-6 sm:bottom-8 z-[60] bg-[#30150E] text-white px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-[10px] sm:text-xs font-bold tracking-widest uppercase shadow-xl flex items-center gap-2 border border-white/10"
+            role="status"
+            initial={{ opacity: 0, y: 30, x: '-50%' }}
+            animate={{ opacity: 1, y: 0, x: '-50%' }}
+            exit={{ opacity: 0, y: 20, x: '-50%' }}
+            className="fixed bottom-6 left-1/2 z-[60] w-max max-w-[90vw] bg-wood text-white px-6 py-3 rounded-full text-base font-semibold shadow-xl flex items-center gap-2.5"
           >
-            <Heart className="w-3.5 h-3.5 fill-[#F3A0AA] text-[#F3A0AA]" /> {toast}
+            <Check className="w-5 h-5 text-cashmere" strokeWidth={2.5} /> {toast}
           </motion.div>
         )}
       </AnimatePresence>

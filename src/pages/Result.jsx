@@ -1,16 +1,18 @@
 import { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Download, Share2, RotateCcw, X, Link, ArrowRight, QrCode, Play, Image, Film } from 'lucide-react';
+import { Download, Share2, RotateCcw, X, Link, ArrowRight, QrCode, Play, Image, Film, CalendarDays } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
 import {
-  FRAME_CONFIGS,
-  getFrameImagePath,
   composeCanvas,
   composePlainCanvas,
   downloadDataUrl,
   downloadBlobUrl,
+  getCaptionText,
+  getPhotoShape,
 } from '../utils/frameUtils';
+import PrintPreview from '../components/PrintPreview';
+import PhotoPrinter from '../components/PhotoPrinter';
 
 const WhatsAppIcon = ({ className }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -36,14 +38,15 @@ const TABS = [
 const Result = () => {
   const resultRef = useRef(null);
   const navigate = useNavigate();
-  const { photos, photoCount, frame, framePhotosMapping, resetAll, liveClips } = usePhotography();
+  const { photos, photoCount, frame, framePhotosMapping, resetAll, liveClips, printNote, setPrintNote, showDate, setShowDate } = usePhotography();
+  const caption = getCaptionText(printNote, showDate);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [isWhatsAppFormOpen, setIsWhatsAppFormOpen] = useState(false);
   const [whatsappNumber, setWhatsappNumber] = useState('');
 
-  // Tab mode
-  const [activeTab, setActiveTab] = useState('photo');
+  // Live Photo tampil pertama; foto hasil upload tidak punya clip, jadi langsung ke Photo
+  const [activeTab, setActiveTab] = useState(liveClips?.length ? 'live' : 'photo');
 
   // GIF slideshow (no frame, plain photos)
   const [gifIndex, setGifIndex] = useState(0);
@@ -67,19 +70,7 @@ const Result = () => {
     );
   }
 
-  const configs = FRAME_CONFIGS[frame] || FRAME_CONFIGS.frame3_1;
-
-  // Duplicated photos for frame slots (left+right)
-  const duplicatedPhotos = [];
-  for (let i = 0; i < photoCount; i++) {
-    const mi = framePhotosMapping?.[i] ?? i;
-    duplicatedPhotos.push(photos[mi]); duplicatedPhotos.push(photos[mi]);
-  }
-
-  const frameImage = getFrameImagePath(frame);
-
   const isLiveTab = activeTab === 'live';
-  const isPhotoTab = activeTab === 'photo';
   const isGifTab = activeTab === 'gif';
 
   const handleDownload = async () => {
@@ -94,13 +85,12 @@ const Result = () => {
         return;
       }
       if (isGifTab) {
-        // Format sama dengan tampilan take-photo (kotak 4:3)
-        const canvas = await composePlainCanvas(photos[gifIndex], 1280, 960);
+        const canvas = await composePlainCanvas(photos[gifIndex], getPhotoShape(photoCount).ratio);
         downloadDataUrl(canvas.toDataURL('image/png', 1.0), `photocoff-gif-${Date.now()}.png`);
         return;
       }
       // Photo mode: canvas compose with frame
-      const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping);
+      const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, caption);
       downloadDataUrl(canvas.toDataURL('image/png', 1.0), `photocoff-${Date.now()}.png`);
     } catch (err) {
       console.error('Download error:', err);
@@ -110,10 +100,11 @@ const Result = () => {
   const handleShare = async () => {
     try {
       let canvas;
-      if (isPhotoTab) {
-        canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping);
+      if (isGifTab) {
+        canvas = await composePlainCanvas(photos[gifIndex], getPhotoShape(photoCount).ratio);
       } else {
-        canvas = await composePlainCanvas(photos[0], 1280, 960);
+        // Live Photo & Photo: bagikan hasil ber-frame
+        canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, caption);
       }
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/png', 1.0));
       const file = new File([blob], `photocoff-${Date.now()}.png`, { type: 'image/png' });
@@ -157,66 +148,23 @@ const Result = () => {
       <div className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0" style={{ backgroundImage: "url('/bg_soft.webp')" }} />
 
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="text-center space-y-1.5 flex-shrink-0 relative z-10">
-        <h1 className="text-3xl sm:text-5xl md:text-6xl font-serif font-bold text-wood">There u go!</h1>
+        <h1 className="text-3xl sm:text-5xl md:text-6xl font-display text-star">There u go!</h1>
         <div className="h-[1px] w-10 sm:w-12 bg-wood/20 mx-auto" />
       </motion.div>
 
       {/* Main Content */}
-      <div className="flex-1 w-full max-w-[950px] flex flex-col md:flex-row items-center justify-center gap-6 md:gap-10 px-2 relative z-10">
+      <div className="flex-1 w-full max-w-[950px] flex flex-col md:flex-row items-center justify-center gap-6 md:gap-20 px-2 relative z-10">
         {/* Left: Frame Preview + Tabs */}
-        <div className="flex-shrink-0 flex flex-col items-center gap-3">
-          <div ref={resultRef} className="bg-white p-2.5 pb-3 sm:p-3.5 sm:pb-4 md:p-4 md:pb-5 shadow-[0_20px_50px_rgba(48,21,14,0.06)] rounded-sm flex flex-col gap-2 items-center justify-center">
-            <div className={`relative h-[42vh] sm:h-[50vh] md:h-[56vh] max-h-[580px] ${isGifTab ? 'aspect-[4/3]' : 'aspect-[2/3]'} overflow-hidden bg-wood/5 rounded-sm`}>
-
-              {/* Live Photo mode: each slot shows its own video clip within frame design */}
-              {isLiveTab && configs.map((config, slotIndex) => {
-                const photoSlot = Math.floor(slotIndex / 2);
-                const clipIndex = framePhotosMapping?.[photoSlot] ?? photoSlot;
-                const clipSrc = liveClips && liveClips[clipIndex] ? liveClips[clipIndex] : null;
-                if (!clipSrc) return null;
-                return (
-                  <div key={slotIndex} style={{ position: 'absolute', top: config.top, left: config.left, width: config.width, height: config.height, zIndex: 0 }} className="overflow-hidden">
-                    <video
-                      src={clipSrc}
-                      className="w-full h-full object-cover"
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      preload="auto"
-                    />
-                  </div>
-                );
-              })}
-              {isLiveTab && (
-                <img src={frameImage} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
-              )}
-
-              {/* Photo mode: photos in frame slots WITH frame */}
-              {isPhotoTab && configs.map((config, index) => {
-                const src = duplicatedPhotos[index];
-                if (!src) return null;
-                return (
-                  <div key={index} style={{ position: 'absolute', top: config.top, left: config.left, width: config.width, height: config.height, zIndex: 1 }} className="overflow-hidden">
-                    <img src={src} className="w-full h-full object-cover" alt={`Slot ${index + 1}`} />
-                  </div>
-                );
-              })}
-              {isPhotoTab && (
-                <img src={frameImage} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
-              )}
-
-              {/* GIF mode: photos WITHOUT frame, plain box like take-photo view */}
-              {isGifTab && (
-                <img
-                  src={photos[gifIndex]}
-                  className="absolute inset-0 w-full h-full object-cover"
-                  alt={`GIF ${gifIndex + 1}`}
-                />
-              )}
-            </div>
-
+        <div className="flex-shrink-0 flex flex-col items-center gap-5">
+          <PhotoPrinter printKey={activeTab}>
+          <div ref={resultRef} className="bg-white p-2.5 pt-4 pb-3 sm:p-3.5 sm:pt-5 sm:pb-4 flex flex-col gap-2 items-center justify-center">
+            <PrintPreview
+              tab={activeTab}
+              gifIndex={gifIndex}
+              className={`rounded-sm ${isGifTab ? 'w-[min(76vw,400px)]' : 'h-[44vh] sm:h-[50vh] md:h-[52vh] max-h-[620px]'}`}
+            />
           </div>
+          </PhotoPrinter>
 
           {/* Tab Switcher */}
           <div className="flex bg-[#EFE6DC] rounded-full p-1 gap-1">
@@ -257,7 +205,29 @@ const Result = () => {
         </div>
 
         {/* Right: QR + Actions */}
-        <div className="flex flex-col gap-4 sm:gap-5 w-full max-w-sm md:w-[300px] shrink-0">
+        <div className="flex flex-col gap-4 sm:gap-5 w-full max-w-sm md:w-[320px] shrink-0">
+          {!isGifTab && (
+            <div className="flex items-center gap-2 w-full">
+              <input
+                type="text"
+                value={printNote}
+                onChange={(e) => setPrintNote(e.target.value)}
+                maxLength={24}
+                placeholder="Write on your print"
+                aria-label="Write on your print"
+                className="flex-1 min-w-0 h-11 px-5 rounded-full bg-white border-2 border-wood/15 focus:border-denim outline-none text-base text-wood placeholder:text-wood/55"
+              />
+              <button
+                type="button"
+                onClick={() => setShowDate(!showDate)}
+                aria-pressed={showDate}
+                className={`inline-flex items-center gap-1.5 h-11 px-4 rounded-full border-2 text-base font-semibold transition-colors cursor-pointer ${showDate ? 'bg-denim border-denim text-white' : 'bg-white border-wood/15 text-wood/75'}`}
+              >
+                <CalendarDays className="w-4 h-4" strokeWidth={2.25} />
+                Date
+              </button>
+            </div>
+          )}
           <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, delay: 0.15 }} className="bg-[#FAF0E6]/95 rounded-[24px] border border-wood/10 p-5 sm:p-6 flex flex-col items-center text-center shadow-[0_15px_30px_rgba(48,21,14,0.04)]">
             <div className="w-10 h-10 rounded-full bg-[#FCE6DF] flex items-center justify-center text-[#91545B] mb-3">
               <QrCode className="w-5 h-5" strokeWidth={1.5} />
@@ -277,11 +247,11 @@ const Result = () => {
 
           <div className="flex flex-col items-center gap-3">
             <div className="flex gap-2 sm:gap-3 w-full">
-              <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleDownload} className="flex-1 flex items-center justify-center gap-1.5 bg-[#30150E] text-[#FDFBF9] py-2.5 sm:py-3 rounded-full font-sans text-[8px] sm:text-[9px] font-bold uppercase tracking-[0.15em] shadow-[0_10px_20px_rgba(48,21,14,0.15)] cursor-pointer">
+              <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleDownload} className="stitched flex-1 h-12 flex items-center justify-center gap-2 bg-star hover:bg-[#7d0a20] text-white rounded-full font-sans text-sm font-bold uppercase transition-colors cursor-pointer">
                 <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 DOWNLOAD
               </motion.button>
-              <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleShare} className="flex-1 flex items-center justify-center gap-1.5 bg-[#530F0E] text-[#FDFBF9] py-2.5 sm:py-3 rounded-full font-sans text-[8px] sm:text-[9px] font-bold uppercase tracking-[0.15em] shadow-[0_10px_20px_rgba(83,15,14,0.15)] cursor-pointer">
+              <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleShare} className="stitched flex-1 h-12 flex items-center justify-center gap-2 bg-denim hover:bg-[#1d2547] text-white rounded-full font-sans text-sm font-bold uppercase transition-colors cursor-pointer">
                 <Share2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 SHARE
               </motion.button>

@@ -12,8 +12,8 @@ export const FRAME_CONFIGS = {
     { top: '65.06%', left: '57.58%', width: '33.75%', height: '19.67%' },
   ],
   frame4_1: [
-    { top: '10.22%', left: '4.25%', width: '42.17%', height: '14.5%' },
-    { top: '10.33%', left: '53.83%', width: '42.17%', height: '14.39%' },
+    { top: '8.5%', left: '4.25%', width: '42.17%', height: '16.22%' },
+    { top: '8.5%', left: '53.83%', width: '42.17%', height: '16.22%' },
     { top: '30.0%', left: '4.25%', width: '42.17%', height: '16.22%' },
     { top: '30.0%', left: '53.83%', width: '42.17%', height: '16.22%' },
     { top: '51.5%', left: '4.25%', width: '42.17%', height: '16.28%' },
@@ -21,6 +21,24 @@ export const FRAME_CONFIGS = {
     { top: '73.06%', left: '4.25%', width: '42.17%', height: '16.22%' },
     { top: '73.0%', left: '53.83%', width: '42.17%', height: '16.28%' },
   ],
+};
+
+// Bentuk satu foto untuk tiap jumlah foto, diambil dari kotak di frame-nya.
+// Dipakai di kamera, preview, dan download supaya yang terlihat = yang tercetak.
+const slotRatio = ({ width, height }) => (parseFloat(width) * 1200) / (parseFloat(height) * 1800);
+
+export const PHOTO_SHAPES = {
+  3: { ratio: slotRatio(FRAME_CONFIGS.frame3_1[2]), oval: false },
+  4: { ratio: slotRatio(FRAME_CONFIGS.frame4_1[2]), oval: true },
+};
+
+export const getPhotoShape = (photoCount) => PHOTO_SHAPES[photoCount] || PHOTO_SHAPES[3];
+
+// Gambar `source` memenuhi area tujuan (seperti CSS object-cover)
+export const drawCover = (ctx, source, sourceW, sourceH, x, y, w, h) => {
+  const scale = Math.max(w / sourceW, h / sourceH);
+  const sw = w / scale, sh = h / scale;
+  ctx.drawImage(source, (sourceW - sw) / 2, (sourceH - sh) / 2, sw, sh, x, y, w, h);
 };
 
 export const getFrameImagePath = (frame) => {
@@ -36,8 +54,44 @@ export const loadImg = (src) => new Promise((resolve, reject) => {
   img.src = src;
 });
 
+// Tempat tulisan di tiap frame (di area yang kosong), sekali untuk tiap strip.
+// Angka dalam piksel cetakan 1200x1800.
+const CAPTION_SPOTS = {
+  frame3_1: { xs: [324, 890], y: 1728, maxWidth: 500 },
+  frame4_1: { xs: [303, 900], y: 1660, maxWidth: 480 },
+};
+const CAPTION_FONT = 'Caveat';
+
+export const getCaptionText = (note, showDate) => {
+  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' }).replaceAll('/', '.');
+  return [note.trim(), showDate && date].filter(Boolean).join('  ');
+};
+
+// Ukuran huruf mengecil untuk tulisan panjang; dipakai preview dan hasil cetak
+export const getCaptionLayout = (frame, text) => {
+  const spot = CAPTION_SPOTS[frame] || CAPTION_SPOTS.frame3_1;
+  return { ...spot, fontFamily: CAPTION_FONT, size: Math.min(62, Math.floor(spot.maxWidth / (text.length * 0.44))) };
+};
+
+const drawCaption = async (ctx, frame, text) => {
+  if (!text) return;
+  const { xs, y, maxWidth, fontFamily, size } = getCaptionLayout(frame, text);
+  const font = `700 ${size}px ${fontFamily}`;
+  await document.fonts.load(font, text).catch(() => {});
+  ctx.save();
+  ctx.font = `${font}, cursive`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.shadowColor = 'rgba(16, 20, 42, 0.7)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+  xs.forEach(x => ctx.fillText(text, x, y, maxWidth));
+  ctx.restore();
+};
+
 // Komposisi foto ber-frame pada canvas 1200x1800 (untuk download PNG & share)
-export const composeCanvas = async (photos, photoCount, frame, framePhotosMapping) => {
+export const composeCanvas = async (photos, photoCount, frame, framePhotosMapping, caption = '') => {
   const W = 1200, H = 1800;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -58,27 +112,25 @@ export const composeCanvas = async (photos, photoCount, frame, framePhotosMappin
     const x = parseFloat(c.left) / 100 * W, y = parseFloat(c.top) / 100 * H;
     const w = parseFloat(c.width) / 100 * W, h = parseFloat(c.height) / 100 * H;
     const p = await loadImg(dup[i]);
-    const scale = Math.max(w / p.width, h / p.height);
-    const sw = w / scale, sh = h / scale;
-    ctx.drawImage(p, (p.width - sw) / 2, (p.height - sh) / 2, sw, sh, x, y, w, h);
+    drawCover(ctx, p, p.width, p.height, x, y, w, h);
   }
 
   const f = await loadImg(getFrameImagePath(frame));
   ctx.drawImage(f, 0, 0, W, H);
+  await drawCaption(ctx, frame, caption);
   return canvas;
 };
 
-// Komposisi 1 foto plain full-canvas (tampilan GIF / take-photo, tanpa frame)
-export const composePlainCanvas = async (photoSrc, W = 1200, H = 1800) => {
+// Komposisi 1 foto polos tanpa frame, dengan rasio yang sama seperti di kamera
+export const composePlainCanvas = async (photoSrc, ratio, W = 1280) => {
+  const H = Math.round(W / ratio);
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, W, H);
   const p = await loadImg(photoSrc);
-  const scale = Math.max(W / p.width, H / p.height);
-  const sw = W / scale, sh = H / scale;
-  ctx.drawImage(p, (p.width - sw) / 2, (p.height - sh) / 2, sw, sh, 0, 0, W, H);
+  drawCover(ctx, p, p.width, p.height, 0, 0, W, H);
   return canvas;
 };
 
@@ -121,11 +173,10 @@ export const downloadBlobUrl = (blobUrl, filename) => {
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 };
 
-// Render siklus foto (plain, tanpa frame) menjadi video webm looping —
-// dipakai untuk menyimpan output "GIF" sebagai satu file. Format kotak 4:3
-// seperti tampilan take-photo.
-export const generateGifVideo = async (photos, perPhotoMs = 700) => {
-  const W = 960, H = 720;
+// Render siklus foto (polos, tanpa frame) menjadi video webm looping —
+// dipakai untuk menyimpan output "GIF" sebagai satu file.
+export const generateGifVideo = async (photos, ratio, perPhotoMs = 700) => {
+  const W = 960, H = Math.round(W / ratio / 2) * 2;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -141,9 +192,7 @@ export const generateGifVideo = async (photos, perPhotoMs = 700) => {
   recorder.start();
   for (const src of photos) {
     const p = await loadImg(src);
-    const scale = Math.max(W / p.width, H / p.height);
-    const sw = W / scale, sh = H / scale;
-    ctx.drawImage(p, (p.width - sw) / 2, (p.height - sh) / 2, sw, sh, 0, 0, W, H);
+    drawCover(ctx, p, p.width, p.height, 0, 0, W, H);
     await new Promise(r => setTimeout(r, perPhotoMs));
   }
   recorder.stop();

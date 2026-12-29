@@ -1,8 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Camera, CameraOff, ArrowRight, Trash2, Aperture } from 'lucide-react';
+import { Camera, CameraOff, ArrowRight, Trash2, Aperture, RotateCcw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
+import { drawCover, getPhotoShape } from '../utils/frameUtils';
+import { applyFilter } from '../utils/filters';
+import { FilterLayers, FilterPicker } from '../components/PhotoFilter';
 
 const CAMERA_ERRORS = {
   NotAllowedError: 'Camera access is blocked. Allow it in your browser settings, then try again.',
@@ -13,9 +16,11 @@ const CAMERA_ERRORS = {
 const Studio = () => {
   const navigate = useNavigate();
   const { method, photoCount, setPhotos: setContextPhotos, addDeletedPhoto, addRetakenPhoto, setLiveClips } = usePhotography();
+  const shape = getPhotoShape(photoCount);
   const [photos, setPhotos] = useState([]); // [{ id, src }]
   const [flash, setFlash] = useState(false);
   const [countdown, setCountdown] = useState(null);
+  const [filter, setFilter] = useState('none');
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const videoRef = useRef(null);
@@ -30,7 +35,7 @@ const Studio = () => {
     const requestId = ++cameraRequestRef.current;
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { aspectRatio: 4 / 3, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30, max: 60 } }
+        video: { width: { ideal: 1280 }, height: { ideal: shape.ratio > 1.5 ? 720 : 960 }, frameRate: { ideal: 30, max: 60 } }
       });
       // Halaman sudah ditinggalkan / ada permintaan yang lebih baru
       if (requestId !== cameraRequestRef.current) {
@@ -59,9 +64,10 @@ const Studio = () => {
     startCamera();
   };
 
-  const REC_W = 640, REC_H = 480;
+  // Rasio clip sama dengan foto; sisi genap supaya aman untuk encoder
+  const REC_H = 480, REC_W = Math.round(REC_H * shape.ratio / 2) * 2;
 
-  // Rekam dari canvas kecil 640x480 @30fps (bukan stream kamera mentah) supaya
+  // Rekam dari canvas kecil @30fps (bukan stream kamera mentah) supaya
   // video live yang dihasilkan ringan decode & halus saat diputar.
   // Clip disimpan berdasarkan id foto, jadi tidak bisa tertukar dengan foto lain.
   const startRecording = (photoId) => {
@@ -103,8 +109,9 @@ const Studio = () => {
         ctx.save();
         ctx.translate(REC_W, 0);
         ctx.scale(-1, 1); // cerminkan agar sama dengan tampilan take-photo
-        ctx.drawImage(video, 0, 0, REC_W, REC_H);
+        drawCover(ctx, video, video.videoWidth, video.videoHeight, 0, 0, REC_W, REC_H);
         ctx.restore();
+        applyFilter(ctx, filter, REC_W, REC_H);
         scheduleDraw();
       };
 
@@ -158,6 +165,8 @@ const Studio = () => {
       }
       discardActiveRecording();
     };
+    // Jumlah foto tidak berubah selama di Studio, jadi kamera cukup dinyalakan sekali
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [method, navigate]);
 
   // Buang clip milik satu foto, baik yang masih direkam maupun yang sudah jadi
@@ -173,13 +182,17 @@ const Studio = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return null;
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    // Potong persis seperti yang terlihat di layar kamera
+    const { videoWidth, videoHeight } = video;
+    canvas.width = Math.round(Math.min(videoWidth, videoHeight * shape.ratio));
+    canvas.height = Math.round(canvas.width / shape.ratio);
     const ctx = canvas.getContext('2d');
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg');
+    drawCover(ctx, video, videoWidth, videoHeight, 0, 0, canvas.width, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    applyFilter(ctx, filter, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.92);
   };
 
   const triggerCapture = (photoId) => {
@@ -265,8 +278,19 @@ const Studio = () => {
 
       <main className="relative z-10 flex flex-col md:flex-row items-center md:items-center justify-between w-full max-w-[1100px] px-3 sm:px-4 md:px-8 flex-1 min-h-0 gap-3 sm:gap-4 md:gap-6">
         <div className="flex flex-col flex-1 min-w-0 w-full md:max-w-[660px] min-h-0 justify-center">
-          <div className="relative w-full aspect-[4/3] max-h-[35vh] sm:max-h-[45vh] md:max-h-[70vh] bg-[#111] rounded-[14px] sm:rounded-[20px] overflow-hidden shadow-2xl ring-1 ring-wood/10 mx-auto animate-fadeIn">
-            <div className="absolute inset-4 sm:inset-8 border border-white/10 pointer-events-none rounded-md z-10" />
+          <div
+            style={{ aspectRatio: shape.ratio, '--ratio': shape.ratio }}
+            className="viewfinder relative isolate bg-[#111] rounded-[14px] sm:rounded-[20px] overflow-hidden shadow-2xl ring-1 ring-wood/10 mx-auto"
+          >
+            {shape.oval ? (
+              /* Area di luar oval tidak ikut tercetak di frame */
+              <svg className="absolute inset-0 w-full h-full z-10 pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 0H100V100H0Z M0 50a50 50 0 1 0 100 0a50 50 0 1 0 -100 0" fill="rgba(17,17,17,0.55)" fillRule="evenodd" />
+                <ellipse cx="50" cy="50" rx="49.7" ry="49.5" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+              </svg>
+            ) : (
+              <div className="absolute inset-4 sm:inset-8 border border-white/10 pointer-events-none rounded-md z-10" />
+            )}
             <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
               <div className="w-8 h-8 sm:w-10 sm:h-10 relative">
                 <div className="absolute top-1/2 left-0 w-full h-[1px] bg-white/30" />
@@ -277,6 +301,7 @@ const Studio = () => {
             {method === 'camera' && (
               <video ref={videoRef} autoPlay playsInline onLoadedData={() => setCameraReady(true)} className="w-full h-full object-cover scale-x-[-1]" />
             )}
+            {cameraReady && <FilterLayers filter={filter} />}
 
             {cameraError && (
               <div role="alert" className="absolute inset-0 z-20 bg-[#111] flex flex-col items-center justify-center gap-3 sm:gap-4 p-6 text-center">
@@ -293,16 +318,18 @@ const Studio = () => {
           </div>
 
           <div className="flex flex-col items-center mt-3 sm:mt-6 relative w-full">
-            <div className="h-8 sm:h-10 flex items-center justify-center mb-1 sm:mb-2">
+            <div className="h-11 flex items-center justify-center mb-2">
               <AnimatePresence mode="wait">
-                {countdown !== null && (
+                {countdown === null ? (
+                  !isComplete && <FilterPicker value={filter} onChange={setFilter} />
+                ) : (
                   <motion.div
                     key={countdown}
                     initial={{ scale: 0.8, opacity: 0, y: 10 }}
                     animate={{ scale: 1, opacity: 1, y: 0 }}
                     exit={{ scale: 1.1, opacity: 0, y: -10 }}
                     transition={{ duration: 0.3, ease: "easeOut" }}
-                    className="bg-[#530F0E] text-[#FDFBF9] px-4 sm:px-5 py-1 sm:py-1.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-[0.2em] uppercase font-sans flex items-center gap-2 sm:gap-2.5 shadow-lg border border-[#FDFBF9]/10"
+                    className="bg-[#530F0E] text-[#FDFBF9] px-4 sm:px-5 py-1 sm:py-1.5 rounded-full text-sm font-bold uppercase font-sans flex items-center gap-2 sm:gap-2.5 shadow-lg border border-[#FDFBF9]/10"
                   >
                     <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 animate-ping" />
                     POSE IN {countdown}
@@ -315,9 +342,12 @@ const Studio = () => {
               <button
                 onClick={retakeLast}
                 disabled={photos.length === 0 || countdown !== null}
-                className="absolute left-2 sm:left-6 text-[9px] sm:text-[10px] uppercase tracking-[0.15em] sm:tracking-[0.2em] font-bold text-wood/40 hover:text-wood disabled:opacity-0 transition-all cursor-pointer font-sans"
+                className={`absolute left-0 inline-flex items-center gap-2 h-11 sm:h-12 px-4 sm:px-6 rounded-full border-2 border-star text-sm sm:text-base font-bold transition-colors ${
+                  isComplete ? 'bg-star text-white hover:bg-[#7d0a20]' : 'bg-white text-star hover:bg-star hover:text-white'
+                } disabled:border-wood/20 disabled:bg-white/60 disabled:text-wood/35 disabled:cursor-not-allowed cursor-pointer`}
               >
-                RETAKE
+                <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
+                Retake
               </button>
 
               <motion.button
@@ -339,55 +369,29 @@ const Studio = () => {
             <span className="text-[11px] sm:text-[13px] italic font-serif text-wood/70">{photos.length} of {photoCount}</span>
           </div>
 
-          <div className="flex md:hidden gap-2 overflow-x-auto flex-1 min-h-0 pb-1">
+          <div className="flex-1 min-h-0 overflow-auto flex gap-2 pb-1 md:pb-0 md:flex-col md:items-center md:justify-between">
             {[...Array(photoCount)].map((_, i) => (
-              <div key={i} className={`group flex-shrink-0 w-[80px] h-[60px] rounded-[10px] relative overflow-hidden transition-all ${photos[i] ? 'shadow-md ring-1 ring-wood/10' : 'bg-[#FFF9F6] border-2 border-dashed border-[#F3A0AA]/40'} flex items-center justify-center`}>
+              <div
+                key={i}
+                style={{ aspectRatio: shape.ratio, '--ratio': shape.ratio, '--count': photoCount }}
+                className={`captured-thumb flex-shrink-0 rounded-[10px] md:rounded-[14px] relative overflow-hidden flex items-center justify-center ${photos[i] ? 'ring-1 ring-wood/15' : 'bg-[#FFF9F6] border-2 border-dashed border-wood/20'}`}
+              >
                 {photos[i] ? (
                   <>
                     <img src={photos[i].src} className="w-full h-full object-cover absolute inset-0" alt={`Captured ${i + 1}`} />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 active:opacity-100 transition-opacity flex items-center justify-center">
-                      <button
-                        onClick={() => deletePhoto(photos[i])}
-                        className="p-1.5 bg-white/20 hover:bg-[#91545B] rounded-full backdrop-blur-md text-white transition-all cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      </button>
-                    </div>
+                    <button
+                      onClick={() => deletePhoto(photos[i])}
+                      aria-label={`Delete photo ${i + 1}`}
+                      className="absolute top-1 right-1 md:top-1.5 md:right-1.5 w-8 h-8 flex items-center justify-center bg-black/55 hover:bg-star rounded-full text-white transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" strokeWidth={2} />
+                    </button>
                   </>
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center gap-0.5 opacity-60 p-1">
-                    <Camera className="w-3 h-3 text-[#91545B]/60" strokeWidth={1.5} />
-                    <span className="text-[6px] uppercase tracking-[0.1em] font-bold font-sans text-[#91545B]/60">
-                      EMPTY
-                    </span>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className={`hidden md:grid gap-3 flex-1 min-h-0 ${photoCount === 4 ? 'grid-cols-2 grid-rows-2' : 'grid-cols-1 grid-rows-3'}`}>
-            {[...Array(photoCount)].map((_, i) => (
-              <div key={i} className={`group min-h-0 w-full rounded-[16px] relative overflow-hidden transition-all ${photos[i] ? 'shadow-md ring-1 ring-wood/10' : 'bg-[#FFF9F6] border-2 border-dashed border-[#F3A0AA]/40'} flex items-center justify-center`}>
-                {photos[i] ? (
-                  <>
-                    <img src={photos[i].src} className="w-full h-full object-cover absolute inset-0" alt={`Captured ${i + 1}`} />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <button
-                        onClick={() => deletePhoto(photos[i])}
-                        className="p-3 bg-white/20 hover:bg-[#91545B] rounded-full backdrop-blur-md text-white transition-all transform hover:scale-110 active:scale-95 cursor-pointer"
-                      >
-                        <Trash2 className="w-5 h-5" strokeWidth={1.5} />
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 opacity-60 p-2">
-                    <Camera className={`${photoCount === 4 ? 'w-4 h-4' : 'w-5 h-5'} text-[#91545B]/60`} strokeWidth={1.5} />
-                    <span className={`${photoCount === 4 ? 'text-[7px]' : 'text-[9px]'} uppercase tracking-[0.15em] font-bold font-sans text-[#91545B]/60 text-center`}>
-                      {photoCount === 4 ? 'EMPTY' : 'EMPTY FRAME'}
-                    </span>
-                  </div>
+                  <span className="flex items-center gap-1.5 text-wood/45 text-sm font-semibold">
+                    <Camera className="w-4 h-4" strokeWidth={1.75} />
+                    {i + 1}
+                  </span>
                 )}
               </div>
             ))}
@@ -396,7 +400,7 @@ const Studio = () => {
           <motion.button
             disabled={!isComplete}
             onClick={handleNext}
-            className={`mt-3 sm:mt-6 w-full py-2.5 sm:py-3.5 rounded-xl flex items-center justify-center gap-2 font-sans text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] transition-all flex-shrink-0 cursor-pointer ${isComplete ? 'bg-[#91545B] text-white hover:bg-[#7a4249] shadow-[0_10px_20px_rgba(145,84,91,0.2)]' : 'bg-wood/5 text-wood/30 cursor-not-allowed'}`}
+            className={`mt-3 sm:mt-6 w-full h-12 rounded-full flex items-center justify-center gap-2 font-sans text-sm font-bold uppercase transition-colors flex-shrink-0 cursor-pointer ${isComplete ? 'stitched bg-star text-white hover:bg-[#7d0a20]' : 'bg-wood/5 text-wood/30 cursor-not-allowed'}`}
           >
             NEXT STEP
             <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-1" />

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
-import { getFrameImagePath } from '../utils/frameUtils';
+import { getFrameImagePath, getPhotoShape } from '../utils/frameUtils';
 import { X, Check } from 'lucide-react';
 
 const FRAMES = [
@@ -60,7 +60,7 @@ const SelectFrame = () => {
 
       <main className="relative z-10 flex-1 p-3 sm:p-4 md:p-6 max-w-[1100px] mx-auto w-full flex flex-col gap-4 sm:gap-6 min-h-0">
         <div className="text-center space-y-1.5 sm:space-y-2 flex-shrink-0">
-          <h1 className="text-2xl sm:text-3xl md:text-5xl font-serif font-semibold text-wood">Select Your Frame</h1>
+          <h1 className="text-2xl sm:text-3xl md:text-5xl font-display text-star">Select Your Frame</h1>
           <p className="text-wood/60 font-sans text-[10px] sm:text-[11px] md:text-[13px] max-w-xl mx-auto leading-relaxed">
             Click on a frame design to select and arrange your captured photos.
           </p>
@@ -157,7 +157,7 @@ const SelectFrame = () => {
                   {photoMapping.map((photoIndex, slotIndex) => (
                     <div key={slotIndex} className="bg-white rounded-lg sm:rounded-xl p-2 sm:p-3 shadow-sm border border-wood/5 flex flex-col gap-2 sm:gap-3">
                       <div className="text-[9px] sm:text-[10px] font-bold tracking-widest text-wood/40 uppercase">Slot {slotIndex + 1}</div>
-                      <div className="aspect-[4/3] w-full relative bg-wood/5 rounded-md sm:rounded-lg overflow-hidden border border-wood/10">
+                      <div style={{ aspectRatio: getPhotoShape(photoCount).ratio }} className="w-full relative bg-wood/5 rounded-md sm:rounded-lg overflow-hidden border border-wood/10">
                         {photoIndex !== null && photos[photoIndex] ? (
                           <img src={photos[photoIndex]} className="w-full h-full object-cover" alt="" />
                         ) : (
