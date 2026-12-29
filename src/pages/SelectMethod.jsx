@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Upload, ArrowLeft, Trash2, Plus, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
-import { fileToPhoto, getFrameImagePath, getPhotoShape } from '../utils/frameUtils';
+import { fileToPhoto, getFrameThumbPath, getPhotoShape, preloadFrameThumbs } from '../utils/frameUtils';
 import { filterPhoto } from '../utils/filters';
 import { FilterPicker, FilteredImage } from '../components/PhotoFilter';
 import ChoiceCard, { CameraArt, PrintsArt, FrameArt } from '../components/ChoiceCard';
@@ -58,6 +58,7 @@ const SelectMethod = () => {
 
   const handleSelectCount = (count) => {
     setPhotoCount(count);
+    preloadFrameThumbs(count); // siap sebelum halaman pilih frame dibuka
     if (selectedMethod === 'camera') {
       navigate('/studio');
     } else {
@@ -121,10 +122,10 @@ const SelectMethod = () => {
             <StepHeading title="How many photos?">Each photo is printed twice, so you can share a strip.</StepHeading>
             <div className={CHOICES}>
               <ChoiceCard tone="star" title="3 photos" description="Three big photos on each strip." onClick={() => handleSelectCount(3)}>
-                <FrameArt src={getFrameImagePath('frame3_denim')} tilt="-rotate-3" />
+                <FrameArt src={getFrameThumbPath('frame3_denim')} tilt="-rotate-3" />
               </ChoiceCard>
               <ChoiceCard tone="denim" title="4 photos" description="Four wide photos on each strip." onClick={() => handleSelectCount(4)}>
-                <FrameArt src={getFrameImagePath('frame4_gingham')} tilt="rotate-3" />
+                <FrameArt src={getFrameThumbPath('frame4_gingham')} tilt="rotate-3" />
               </ChoiceCard>
             </div>
             <BackButton onClick={() => { setStep(1); setSelectedMethod(null); }} />

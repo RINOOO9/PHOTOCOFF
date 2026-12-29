@@ -81,6 +81,15 @@ export const getFrameImagePath = (frame) => {
   return `/${resolveFrame(frame)}.webp`;
 };
 
+// Versi kecil untuk kartu pilihan dan selama frame ukuran cetak masih dimuat
+export const getFrameThumbPath = (frame) => `/thumbs/${resolveFrame(frame)}.webp`;
+
+export const preloadFrameThumbs = (count) => {
+  for (const id of Object.keys(FRAME_CONFIGS)) {
+    if (id.startsWith(`frame${count}_`)) new Image().src = getFrameThumbPath(id);
+  }
+};
+
 export const loadImg = (src) => new Promise((resolve, reject) => {
   const img = new window.Image();
   img.crossOrigin = 'anonymous';

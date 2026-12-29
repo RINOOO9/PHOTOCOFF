@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { usePhotography } from '../context/PhotographyContext';
-import { FRAME_CONFIGS, getCaptionLayout, getCaptionText, getFrameImagePath, getPhotoShape, resolveFrame } from '../utils/frameUtils';
+import { FRAME_CONFIGS, getCaptionLayout, getCaptionText, getFrameImagePath, getFrameThumbPath, getPhotoShape, resolveFrame } from '../utils/frameUtils';
 
 // Preview hasil: 'live' & 'photo' di dalam frame, 'gif' foto polos bergantian.
 // Ukuran diatur lewat className (tinggi atau lebar); rasionya mengikuti isi.
 const PrintPreview = ({ tab, gifIndex = 0, className = '' }) => {
   const { photos, photoCount, frame, framePhotosMapping, liveClips, printNote, showDate, takenAt } = usePhotography();
+  const [loadedFrame, setLoadedFrame] = useState(null);
 
   if (tab === 'gif') {
     return (
@@ -37,7 +39,15 @@ const PrintPreview = ({ tab, gifIndex = 0, className = '' }) => {
           </div>
         );
       })}
-      <img src={getFrameImagePath(frame)} className="absolute inset-0 w-full h-full" alt="Frame" />
+      {/* Versi kecil tampil dulu sampai frame ukuran cetak selesai dimuat */}
+      {loadedFrame !== frame && <img src={getFrameThumbPath(frame)} className="absolute inset-0 w-full h-full" alt="" />}
+      <img
+        key={frame}
+        src={getFrameImagePath(frame)}
+        onLoad={() => setLoadedFrame(frame)}
+        className={`absolute inset-0 w-full h-full ${loadedFrame === frame ? '' : 'opacity-0'}`}
+        alt="Frame"
+      />
       {caption && layout.xs.map(x => (
         <span
           key={x}

@@ -63,25 +63,30 @@ const Result = () => {
     return () => clearInterval(timer);
   }, [activeTab, photoCount]);
 
-  // Unggah untuk QR. Ditunda sebentar supaya tidak mengunggah tiap huruf yang diketik.
+  // Unggah untuk QR. Perubahan tulisan ditunda sebentar supaya tidak mengunggah tiap huruf.
   const [recapLink, setRecapLink] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const hasPublishedRef = useRef(false);
   useEffect(() => {
     if (!photos?.length) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       setRecapLink({ status: 'loading' });
       try {
-        const path = await publishRecap({
+        const { path, uploaded } = await publishRecap({
           photos, clips: liveClips, photoCount, frame,
           mapping: framePhotosMapping, note: printNote, showDate,
         });
-        if (!cancelled) setRecapLink({ status: 'ready', url: getShareOrigin() + path });
+        const url = getShareOrigin() + path;
+        hasPublishedRef.current = true;
+        if (!cancelled) setRecapLink({ status: 'ready', url, isUploading: true });
+        await uploaded;
+        if (!cancelled) setRecapLink({ status: 'ready', url });
       } catch (err) {
         console.error('Recap upload error:', err);
         if (!cancelled) setRecapLink({ status: 'error' });
       }
-    }, 900);
+    }, hasPublishedRef.current ? 900 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [photos, liveClips, photoCount, frame, framePhotosMapping, printNote, showDate, attempt]);
 
@@ -261,7 +266,11 @@ const Result = () => {
                 : `Anyone with this QR can see your photos. Deleted after ${KEEP_DAYS} days.`}
             </p>
             <RecapQr url={recapLink.url} status={recapLink.status} onOpen={() => navigate('/recap')} onRetry={() => setAttempt(attempt + 1)} />
-            <button onClick={() => navigate('/recap')} className="mt-3 flex items-center gap-1.5 text-[10px] sm:text-xs text-[#91545B] hover:text-[#7a4249] font-sans font-bold uppercase tracking-widest transition-colors cursor-pointer">
+            {/* Tingginya tetap supaya kartu tidak bergeser saat unggahan selesai */}
+            <p className="h-5 mt-2 text-sm font-semibold text-star" role="status">
+              {recapLink.isUploading && 'Sending photos, keep this page open'}
+            </p>
+            <button onClick={() => navigate('/recap')} className="mt-1 flex items-center gap-1.5 text-[10px] sm:text-xs text-[#91545B] hover:text-[#7a4249] font-sans font-bold uppercase tracking-widest transition-colors cursor-pointer">
               Open Recap <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </motion.div>

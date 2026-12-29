@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
-import { getFrameImagePath, getPhotoShape } from '../utils/frameUtils';
+import { getFrameThumbPath, getPhotoShape } from '../utils/frameUtils';
 import { X, Check } from 'lucide-react';
 
 const DESIGNS = [
@@ -92,7 +92,7 @@ const SelectFrame = () => {
                 }}
               >
                 <img 
-                  src={getFrameImagePath(frameData.id)} 
+                  src={getFrameThumbPath(frameData.id)} 
                   alt={frameData.name}
                   className="absolute inset-0 w-full h-full object-contain p-2"
                 />

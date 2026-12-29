@@ -9,8 +9,9 @@ const RecapQr = ({ url, status, onOpen, onRetry }) => {
   useEffect(() => {
     if (!url) return;
     let cancelled = false;
-    QRCode.toDataURL(url, { width: 384, margin: 0, color: { dark: '#30150e', light: '#ffffff' } })
-      .then((image) => { if (!cancelled) setQr({ url, image }); })
+    // SVG, bukan canvas: langsung jadi dan tetap tajam di ukuran apa pun
+    QRCode.toString(url, { type: 'svg', margin: 0, color: { dark: '#30150e', light: '#ffffff' } })
+      .then((svg) => { if (!cancelled) setQr({ url, image: `data:image/svg+xml,${encodeURIComponent(svg)}` }); })
       .catch((err) => console.error('QR error:', err));
     return () => { cancelled = true; };
   }, [url]);

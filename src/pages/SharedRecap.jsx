@@ -26,15 +26,29 @@ const SharedRecap = () => {
   const { resetAll } = usePhotography();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState({ status: 'loading' });
+  const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    let urls = [];
-    loadRecap(id, version, controller.signal)
-      .then((recap) => {
-        urls = recap ? [...recap.photos, ...recap.clips].filter(Boolean) : [];
-        if (controller.signal.aborted) urls.forEach(URL.revokeObjectURL);
-        else setResult(recap ? { status: 'ready', recap } : { status: 'missing' });
+    const urls = [];
+    // Simpan alamat blob untuk dilepas nanti; false kalau halamannya sudah ditinggalkan
+    const keep = (list) => {
+      urls.push(...list.filter(Boolean));
+      if (controller.signal.aborted) urls.forEach(URL.revokeObjectURL);
+      return !controller.signal.aborted;
+    };
+    const onWaiting = () => { if (!controller.signal.aborted) setWaiting(true); };
+    loadRecap(id, version, controller.signal, onWaiting)
+      .then(async (recap) => {
+        if (!recap) {
+          if (!controller.signal.aborted) setResult({ status: 'missing' });
+          return;
+        }
+        // Foto tampil lebih dulu, videonya menyusul
+        if (!keep(recap.photos)) return;
+        setResult({ status: 'ready', recap: { ...recap, clips: recap.photos.map(() => null) }, clipsPending: recap.hasClips });
+        const clips = await recap.clips;
+        if (keep(clips)) setResult({ status: 'ready', recap: { ...recap, clips }, clipsPending: false });
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -52,10 +66,10 @@ const SharedRecap = () => {
     const { photos, clips, photoCount, frame, mapping, note, showDate, takenAt } = result.recap;
     return {
       photos, photoCount, frame, framePhotosMapping: mapping, liveClips: clips,
-      printNote: note, showDate, takenAt: new Date(takenAt), isShared: true,
+      printNote: note, showDate, takenAt: new Date(takenAt), isShared: true, clipsPending: result.clipsPending,
       deletedPhotos: [], retakenPhotos: [], resetAll,
     };
-  }, [result.recap, resetAll]);
+  }, [result.recap, result.clipsPending, resetAll]);
 
   if (result.status === 'missing') {
     return <Message title="These prints are gone" text={`Prints are kept for ${KEEP_DAYS} days. This link has expired or is not complete.`} action="Start a session" onAction={() => navigate('/')} />;
@@ -64,7 +78,15 @@ const SharedRecap = () => {
     return <Message title="That did not load" text="Check your internet connection, then try again." action="Try again" onAction={() => { setResult({ status: 'loading' }); setAttempt(attempt + 1); }} />;
   }
   if (!session) {
-    return <Message title="Getting your prints" text={<Loader2 className="w-8 h-8 mx-auto animate-spin text-star" aria-label="Loading" />} />;
+    return (
+      <Message
+        title={waiting ? 'Almost there' : 'Getting your prints'}
+        text={<>
+          {waiting && <span className="block mb-4">The photobooth is still sending your photos. They show up here by themselves.</span>}
+          <Loader2 className="w-8 h-8 mx-auto animate-spin text-star" aria-label="Loading" />
+        </>}
+      />
+    );
   }
   return <SharedPhotographyProvider session={session}><Recap /></SharedPhotographyProvider>;
 };

@@ -47,15 +47,16 @@ const Recap = () => {
   const navigate = useNavigate();
   const {
     photos, photoCount, frame, framePhotosMapping,
-    liveClips, deletedPhotos, retakenPhotos, resetAll, printNote, showDate, takenAt, isShared,
+    liveClips, deletedPhotos, retakenPhotos, resetAll, printNote, showDate, takenAt, isShared, clipsPending,
   } = usePhotography();
 
   const savedClips = (liveClips || []).filter(Boolean);
   const hasLive = savedClips.length > 0;
+  const showLive = hasLive || clipsPending; // video dari QR bisa menyusul setelah fotonya
   const hasPhotos = photos && photos.length > 0;
   const { ratio } = getPhotoShape(photoCount);
 
-  const [activeTab, setActiveTab] = useState(hasLive ? 'live' : 'photo');
+  const [activeTab, setActiveTab] = useState(showLive ? 'live' : 'photo');
   const [gifIndex, setGifIndex] = useState(0);
   const [saving, setSaving] = useState(''); // nama output yang sedang disimpan
   const [toast, setToast] = useState('');
@@ -170,7 +171,7 @@ const Recap = () => {
             </motion.div>
 
             <div className="flex p-1 gap-1 rounded-full bg-white shadow-[0_6px_18px_rgba(48,21,14,0.14)]" role="group" aria-label="Preview type">
-              {TABS.filter(tab => tab.id !== 'live' || hasLive).map(({ id, label, icon: Icon }) => (
+              {TABS.filter(tab => tab.id !== 'live' || showLive).map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -203,6 +204,13 @@ const Recap = () => {
               {saving ? <Loader2 className="w-6 h-6 animate-spin" /> : <Download className="w-6 h-6" strokeWidth={2.25} />}
               {saving ? `Saving ${saving.toLowerCase().replace('gif', 'GIF')}...` : 'Save everything'}
             </button>
+
+            {clipsPending && (
+              <p className="flex items-center gap-2 text-base text-wood/80" role="status">
+                <Loader2 className="w-5 h-5 shrink-0 animate-spin text-star" aria-hidden="true" />
+                Your live photos are on the way. Wait a moment to save them too.
+              </p>
+            )}
 
             <StoryButton />
 
