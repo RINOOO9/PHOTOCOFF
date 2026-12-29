@@ -9,7 +9,6 @@ import { usePhotography } from '../context/PhotographyContext';
 import {
   FRAME_CONFIGS,
   getFrameImagePath,
-  chromaKeyFrame,
   composeCanvas,
   composePlainCanvas,
   generateGifVideo,
@@ -31,13 +30,11 @@ const Recap = () => {
   const navigate = useNavigate();
   const {
     photos, photoCount, frame, framePhotosMapping,
-    liveClips, deletedPhotos, retakenPhotos, resetAll, processedFrameUrl,
+    liveClips, deletedPhotos, retakenPhotos, resetAll,
   } = usePhotography();
 
   // Output preview state
   const [activeTab, setActiveTab] = useState('live');
-  const [processedFrame, setProcessedFrame] = useState(null);
-  const [composedPhoto, setComposedPhoto] = useState(null);
   const [gifIndex, setGifIndex] = useState(0);
 
   // Save-all state
@@ -46,7 +43,8 @@ const Recap = () => {
   const [toast, setToast] = useState('');
 
   const hasPhotos = photos && photos.length > 0;
-  const hasLive = liveClips && liveClips.length > 0;
+  const savedClips = (liveClips || []).filter(Boolean);
+  const hasLive = savedClips.length > 0;
   const configs = FRAME_CONFIGS[frame] || FRAME_CONFIGS.frame3_1;
 
   // Duplicated photos for frame slots (left+right)
@@ -55,30 +53,6 @@ const Recap = () => {
     const mi = framePhotosMapping?.[i] ?? i;
     duplicatedPhotos.push(photos[mi]); duplicatedPhotos.push(photos[mi]);
   }
-
-  // Process frame + compose framed photo once
-  useEffect(() => {
-    if (!hasPhotos) return;
-    let cancelled = false;
-    const processAndCompose = async (keyed) => {
-      if (cancelled) return;
-      setProcessedFrame(keyed);
-      try {
-        const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, keyed);
-        if (!cancelled) setComposedPhoto(canvas.toDataURL('image/png', 1.0));
-      } catch {
-        /* preview photo optional */
-      }
-    };
-    // Pakai hasil chroma key dari SelectFrame jika sudah ada
-    if (processedFrameUrl) {
-      processAndCompose(processedFrameUrl);
-    } else {
-      chromaKeyFrame(getFrameImagePath(frame)).then(processAndCompose);
-    }
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasPhotos]);
 
   // GIF slideshow timer (plain photos, tanpa frame)
   useEffect(() => {
@@ -89,7 +63,7 @@ const Recap = () => {
     return () => clearInterval(timer);
   }, [activeTab, hasPhotos, photos]);
 
-  const getFrameImage = () => processedFrame || getFrameImagePath(frame);
+  const frameImage = getFrameImagePath(frame);
 
   const isLiveTab = activeTab === 'live';
   const isPhotoTab = activeTab === 'photo';
@@ -99,12 +73,8 @@ const Recap = () => {
 
   // Unduh output Photo (frame) — dipakai tombol per-section & Save All
   const downloadPhotoOutput = async () => {
-    let dataUrl = composedPhoto;
-    if (!dataUrl) {
-      const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, processedFrame);
-      dataUrl = canvas.toDataURL('image/png', 1.0);
-    }
-    downloadDataUrl(dataUrl, `photocoff-${Date.now()}.png`);
+    const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping);
+    downloadDataUrl(canvas.toDataURL('image/png', 1.0), `photocoff-${Date.now()}.png`);
   };
 
   // Unduh semua output ke galeri: Photo (frame) → GIF (video) → Live Photo (clips)
@@ -133,8 +103,8 @@ const Recap = () => {
 
       setSaveStep('Live Photo');
       if (hasLive) {
-        for (let i = 0; i < liveClips.length; i++) {
-          downloadBlobUrl(liveClips[i], `photocoff-live-${i + 1}-${Date.now()}.webm`);
+        for (let i = 0; i < savedClips.length; i++) {
+          downloadBlobUrl(savedClips[i], `photocoff-live-${i + 1}-${Date.now()}.webm`);
           await new Promise(r => setTimeout(r, 600));
         }
       }
@@ -162,8 +132,8 @@ const Recap = () => {
     <div className="min-h-screen bg-silk text-wood font-sans py-6 sm:py-10 md:py-16 px-4 sm:px-6 relative overflow-y-auto flex flex-col items-center justify-start">
       {/* Decorative background image */}
       <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none opacity-40 mix-blend-overlay z-0"
-        style={{ backgroundImage: "url('/bg_landingpage.png')" }}
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0"
+        style={{ backgroundImage: "url('/bg_soft.webp')" }}
       />
 
       <div className="max-w-4xl w-full space-y-8 sm:space-y-12 relative z-10">
@@ -193,7 +163,7 @@ const Recap = () => {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-[#FAF0E6]/90 backdrop-blur-md rounded-[28px] p-8 text-center border border-wood/10 max-w-md mx-auto shadow-xl space-y-6"
+            className="bg-[#FAF0E6]/90 rounded-[28px] p-8 text-center border border-wood/10 max-w-md mx-auto shadow-xl space-y-6"
           >
             <div className="w-16 h-16 rounded-full bg-[#FCE6DF] flex items-center justify-center mx-auto text-[#91545B]">
               <Film className="w-8 h-8" strokeWidth={1.5} />
@@ -238,7 +208,7 @@ const Recap = () => {
               <div>
                 <h2 className="text-xl sm:text-2xl font-serif font-bold">Save All to Gallery</h2>
                 <p className="text-[10px] sm:text-xs text-white/60 mt-1 font-sans">
-                  1 framed photo + 1 GIF video {hasLive ? `+ ${liveClips.length} live clip${liveClips.length > 1 ? 's' : ''}` : ''} will be downloaded.
+                  1 framed photo + 1 GIF video {hasLive ? `+ ${savedClips.length} live clip${savedClips.length > 1 ? 's' : ''}` : ''} will be downloaded.
                 </p>
               </div>
               <motion.button
@@ -275,7 +245,7 @@ const Recap = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.5, delay: 0.1 }}
-              className="bg-[#FAF0E6]/95 backdrop-blur-md rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 border border-wood/10 shadow-[0_15px_35px_rgba(48,21,14,0.04)] flex flex-col items-center"
+              className="bg-[#FAF0E6]/95 rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 border border-wood/10 shadow-[0_15px_35px_rgba(48,21,14,0.04)] flex flex-col items-center"
             >
               {/* Tab switcher */}
               <div className="flex bg-[#EFE6DC] rounded-full p-1 gap-1 mb-5">
@@ -303,7 +273,8 @@ const Recap = () => {
               <div className={`relative w-full max-w-[360px] mx-auto ${isGifTab ? 'aspect-[4/3] max-w-[480px]' : 'aspect-[2/3]'} bg-wood/5 overflow-hidden rounded-lg shadow-inner`}>
                 {/* Live Photo: clips in their frame slots */}
                 {isLiveTab && configs.map((config, slotIndex) => {
-                  const clipIndex = Math.floor(slotIndex / 2);
+                  const photoSlot = Math.floor(slotIndex / 2);
+                  const clipIndex = framePhotosMapping?.[photoSlot] ?? photoSlot;
                   const clipSrc = hasLive && liveClips[clipIndex] ? liveClips[clipIndex] : null;
                   if (!clipSrc) return null;
                   return (
@@ -317,7 +288,7 @@ const Recap = () => {
                   );
                 })}
                 {isLiveTab && (
-                  <img src={getFrameImage()} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
+                  <img src={frameImage} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
                 )}
 
                 {/* Photo: framed composition */}
@@ -335,7 +306,7 @@ const Recap = () => {
                   );
                 })}
                 {isPhotoTab && (
-                  <img src={getFrameImage()} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
+                  <img src={frameImage} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
                 )}
 
                 {/* GIF: plain full-screen photo cycling */}
@@ -353,14 +324,14 @@ const Recap = () => {
                 {isLiveTab && (
                   <button
                     onClick={() => {
-                      liveClips.forEach((clip, i) => {
+                      savedClips.forEach((clip, i) => {
                         setTimeout(() => downloadBlobUrl(clip, `photocoff-live-${i + 1}-${Date.now()}.webm`), i * 600);
                       });
                     }}
                     className="flex items-center gap-2 px-5 py-2.5 bg-[#30150E] text-white rounded-full font-bold uppercase tracking-widest text-[10px] cursor-pointer hover:bg-[#200e09] transition-colors font-sans"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Download {liveClips.length} Live Clip{liveClips.length > 1 ? 's' : ''}
+                    Download {savedClips.length} Live Clip{savedClips.length > 1 ? 's' : ''}
                   </button>
                 )}
                 {isPhotoTab && (
@@ -392,7 +363,7 @@ const Recap = () => {
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className="bg-[#FAF0E6]/95 backdrop-blur-md rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 md:p-8 border border-wood/10 shadow-[0_20px_50px_rgba(48,21,14,0.04)] space-y-6"
+              className="bg-[#FAF0E6]/95 rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 md:p-8 border border-wood/10 shadow-[0_20px_50px_rgba(48,21,14,0.04)] space-y-6"
             >
               <div className="pb-4 border-b border-wood/10">
                 <h3 className="text-lg sm:text-xl font-bold font-serif text-wood">
@@ -412,7 +383,7 @@ const Recap = () => {
                     <div className="aspect-[3/4] w-full rounded-lg overflow-hidden bg-wood/5 relative">
                       <img
                         src={src}
-                        className="w-full h-full object-cover scale-x-[-1] grayscale-[0.02]"
+                        className="w-full h-full object-cover grayscale-[0.02]"
                         alt={`Selected ${index + 1}`}
                       />
                     </div>
@@ -440,7 +411,7 @@ const Recap = () => {
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.3 }}
-              className="bg-[#FAF0E6]/95 backdrop-blur-md rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 md:p-8 border border-wood/10 shadow-[0_20px_50px_rgba(48,21,14,0.04)] space-y-6"
+              className="bg-[#FAF0E6]/95 rounded-[24px] sm:rounded-[32px] p-5 sm:p-7 md:p-8 border border-wood/10 shadow-[0_20px_50px_rgba(48,21,14,0.04)] space-y-6"
             >
               <div className="pb-4 border-b border-wood/10">
                 <h3 className="text-lg sm:text-xl font-bold font-serif text-wood">
@@ -465,7 +436,7 @@ const Recap = () => {
                       <div className="aspect-[3/4] w-full rounded-lg overflow-hidden bg-wood/5 relative">
                         <img
                           src={item.src}
-                          className="w-full h-full object-cover scale-x-[-1] grayscale-[0.05]"
+                          className="w-full h-full object-cover grayscale-[0.05]"
                           alt={item.label}
                         />
 

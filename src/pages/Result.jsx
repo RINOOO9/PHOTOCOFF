@@ -6,7 +6,6 @@ import { usePhotography } from '../context/PhotographyContext';
 import {
   FRAME_CONFIGS,
   getFrameImagePath,
-  chromaKeyFrame,
   composeCanvas,
   composePlainCanvas,
   downloadDataUrl,
@@ -37,27 +36,17 @@ const TABS = [
 const Result = () => {
   const resultRef = useRef(null);
   const navigate = useNavigate();
-  const { photos, photoCount, frame, framePhotosMapping, resetAll, liveClips, processedFrameUrl } = usePhotography();
+  const { photos, photoCount, frame, framePhotosMapping, resetAll, liveClips } = usePhotography();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [isWhatsAppFormOpen, setIsWhatsAppFormOpen] = useState(false);
   const [whatsappNumber, setWhatsappNumber] = useState('');
-  const [processedFrame, setProcessedFrame] = useState(null);
 
   // Tab mode
   const [activeTab, setActiveTab] = useState('photo');
 
   // GIF slideshow (no frame, plain photos)
   const [gifIndex, setGifIndex] = useState(0);
-
-  useEffect(() => {
-    // Pakai hasil chroma key dari SelectFrame jika sudah ada, fallback proses ulang
-    if (processedFrameUrl) {
-      setProcessedFrame(processedFrameUrl);
-    } else {
-      chromaKeyFrame(getFrameImagePath(frame)).then(setProcessedFrame);
-    }
-  }, [frame, processedFrameUrl]);
 
   // GIF auto-slideshow timer (no frame)
   useEffect(() => {
@@ -87,7 +76,7 @@ const Result = () => {
     duplicatedPhotos.push(photos[mi]); duplicatedPhotos.push(photos[mi]);
   }
 
-  const getFrameImage = () => processedFrame || getFrameImagePath(frame);
+  const frameImage = getFrameImagePath(frame);
 
   const isLiveTab = activeTab === 'live';
   const isPhotoTab = activeTab === 'photo';
@@ -98,6 +87,7 @@ const Result = () => {
       if (isLiveTab && liveClips && liveClips.length > 0) {
         // Download all live video clips sequentially
         for (let i = 0; i < liveClips.length; i++) {
+          if (!liveClips[i]) continue;
           await new Promise(r => setTimeout(r, i * 600));
           downloadBlobUrl(liveClips[i], `photocoff-live-${i + 1}-${Date.now()}.webm`);
         }
@@ -110,7 +100,7 @@ const Result = () => {
         return;
       }
       // Photo mode: canvas compose with frame
-      const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, processedFrame);
+      const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping);
       downloadDataUrl(canvas.toDataURL('image/png', 1.0), `photocoff-${Date.now()}.png`);
     } catch (err) {
       console.error('Download error:', err);
@@ -121,7 +111,7 @@ const Result = () => {
     try {
       let canvas;
       if (isPhotoTab) {
-        canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, processedFrame);
+        canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping);
       } else {
         canvas = await composePlainCanvas(photos[0], 1280, 960);
       }
@@ -164,7 +154,7 @@ const Result = () => {
 
   return (
     <div className="min-h-screen bg-silk py-6 sm:py-8 px-4 flex flex-col items-center justify-center gap-5 sm:gap-6 font-sans relative overflow-y-auto">
-      <div className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none opacity-40 mix-blend-overlay z-0" style={{ backgroundImage: "url('/bg_landingpage.png')" }} />
+      <div className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0" style={{ backgroundImage: "url('/bg_soft.webp')" }} />
 
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="text-center space-y-1.5 flex-shrink-0 relative z-10">
         <h1 className="text-3xl sm:text-5xl md:text-6xl font-serif font-bold text-wood">There u go!</h1>
@@ -180,7 +170,8 @@ const Result = () => {
 
               {/* Live Photo mode: each slot shows its own video clip within frame design */}
               {isLiveTab && configs.map((config, slotIndex) => {
-                const clipIndex = Math.floor(slotIndex / 2);
+                const photoSlot = Math.floor(slotIndex / 2);
+                const clipIndex = framePhotosMapping?.[photoSlot] ?? photoSlot;
                 const clipSrc = liveClips && liveClips[clipIndex] ? liveClips[clipIndex] : null;
                 if (!clipSrc) return null;
                 return (
@@ -198,7 +189,7 @@ const Result = () => {
                 );
               })}
               {isLiveTab && (
-                <img src={getFrameImage()} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
+                <img src={frameImage} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
               )}
 
               {/* Photo mode: photos in frame slots WITH frame */}
@@ -212,7 +203,7 @@ const Result = () => {
                 );
               })}
               {isPhotoTab && (
-                <img src={getFrameImage()} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
+                <img src={frameImage} className="absolute inset-0 w-full h-full object-fill" style={{ zIndex: 2 }} alt="Frame" />
               )}
 
               {/* GIF mode: photos WITHOUT frame, plain box like take-photo view */}
@@ -267,7 +258,7 @@ const Result = () => {
 
         {/* Right: QR + Actions */}
         <div className="flex flex-col gap-4 sm:gap-5 w-full max-w-sm md:w-[300px] shrink-0">
-          <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, delay: 0.15 }} className="bg-[#FAF0E6]/95 backdrop-blur-sm rounded-[24px] border border-wood/10 p-5 sm:p-6 flex flex-col items-center text-center shadow-[0_15px_30px_rgba(48,21,14,0.04)]">
+          <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, delay: 0.15 }} className="bg-[#FAF0E6]/95 rounded-[24px] border border-wood/10 p-5 sm:p-6 flex flex-col items-center text-center shadow-[0_15px_30px_rgba(48,21,14,0.04)]">
             <div className="w-10 h-10 rounded-full bg-[#FCE6DF] flex items-center justify-center text-[#91545B] mb-3">
               <QrCode className="w-5 h-5" strokeWidth={1.5} />
             </div>

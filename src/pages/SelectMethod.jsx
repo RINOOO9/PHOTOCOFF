@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Camera, Upload, ArrowLeft, Trash2, Plus, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
+import { fileToPhoto } from '../utils/frameUtils';
 
 // Cute magical floating sparkle animations on hover
 const sparkleVariants = {
@@ -103,7 +104,7 @@ const SelectMethod = () => {
     }
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
 
@@ -112,24 +113,11 @@ const SelectMethod = () => {
     const remaining = maxAllowed - currentCount;
     if (remaining <= 0) return;
 
-    const filesToProcess = files.slice(0, remaining);
-    let processed = 0;
-    const tempPhotos = [...uploadedFiles];
-
-    filesToProcess.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        tempPhotos.push(event.target.result);
-        processed++;
-        if (processed === filesToProcess.length) {
-          setUploadedFiles(tempPhotos);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-
     // Reset input value so same files can be re-uploaded if deleted
     e.target.value = '';
+
+    const newPhotos = await Promise.all(files.slice(0, remaining).map(file => fileToPhoto(file)));
+    setUploadedFiles(prev => [...prev, ...newPhotos].slice(0, maxAllowed));
   };
 
   const handleDeleteUploaded = (indexToDelete) => {
@@ -154,7 +142,7 @@ const SelectMethod = () => {
       {/* Background Image - fully visible */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none"
-        style={{ backgroundImage: "url('/bg_landingpage.png')" }}
+        style={{ backgroundImage: "url('/bg_landingpage.webp')" }}
       />
 
       <AnimatePresence mode="wait">
@@ -182,7 +170,7 @@ const SelectMethod = () => {
                 whileHover="hover"
                 whileTap="tap"
                 onClick={handleTakePhoto}
-                className="relative flex flex-col items-center justify-center w-[240px] h-[270px] sm:w-[290px] sm:h-[320px] p-5 sm:p-6 bg-[#FAF0E6]/95 backdrop-blur-md rounded-[28px] sm:rounded-[32px] border-2 transition-colors duration-300 group shrink-0 cursor-pointer overflow-hidden"
+                className="relative flex flex-col items-center justify-center w-[240px] h-[270px] sm:w-[290px] sm:h-[320px] p-5 sm:p-6 bg-[#FAF0E6]/95 rounded-[28px] sm:rounded-[32px] border-2 transition-colors duration-300 group shrink-0 cursor-pointer overflow-hidden"
               >
                 {/* Inner decorative dashed border */}
                 <div className="absolute inset-3 rounded-[18px] sm:rounded-[22px] border-2 border-dashed border-[#E7D6C5]/85 group-hover:border-cashmere/45 transition-colors duration-500 pointer-events-none" />
@@ -215,7 +203,7 @@ const SelectMethod = () => {
                 whileHover="hover"
                 whileTap="tap"
                 onClick={handleImportGallery}
-                className="relative flex flex-col items-center justify-center w-[240px] h-[270px] sm:w-[290px] sm:h-[320px] p-5 sm:p-6 bg-[#FAF0E6]/95 backdrop-blur-md rounded-[28px] sm:rounded-[32px] border-2 transition-colors duration-300 group shrink-0 cursor-pointer overflow-hidden"
+                className="relative flex flex-col items-center justify-center w-[240px] h-[270px] sm:w-[290px] sm:h-[320px] p-5 sm:p-6 bg-[#FAF0E6]/95 rounded-[28px] sm:rounded-[32px] border-2 transition-colors duration-300 group shrink-0 cursor-pointer overflow-hidden"
               >
                 {/* Inner decorative dashed border */}
                 <div className="absolute inset-3 rounded-[18px] sm:rounded-[22px] border-2 border-dashed border-[#E7D6C5]/85 group-hover:border-cashmere/45 transition-colors duration-500 pointer-events-none" />
@@ -268,7 +256,7 @@ const SelectMethod = () => {
                 whileHover="hover"
                 whileTap="tap"
                 onClick={() => handleSelectCount(3)}
-                className="relative flex flex-col items-center justify-center w-[240px] h-[270px] sm:w-[290px] sm:h-[320px] p-5 sm:p-6 bg-[#FAF0E6]/95 backdrop-blur-md rounded-[28px] sm:rounded-[32px] border-2 transition-colors duration-300 group shrink-0 cursor-pointer overflow-hidden"
+                className="relative flex flex-col items-center justify-center w-[240px] h-[270px] sm:w-[290px] sm:h-[320px] p-5 sm:p-6 bg-[#FAF0E6]/95 rounded-[28px] sm:rounded-[32px] border-2 transition-colors duration-300 group shrink-0 cursor-pointer overflow-hidden"
               >
                 {/* Inner decorative dashed border */}
                 <div className="absolute inset-3 rounded-[18px] sm:rounded-[22px] border-2 border-dashed border-[#E7D6C5]/85 group-hover:border-cashmere/45 transition-colors duration-500 pointer-events-none" />
@@ -303,7 +291,7 @@ const SelectMethod = () => {
                 whileHover="hover"
                 whileTap="tap"
                 onClick={() => handleSelectCount(4)}
-                className="relative flex flex-col items-center justify-center w-[240px] h-[270px] sm:w-[290px] sm:h-[320px] p-5 sm:p-6 bg-[#FAF0E6]/95 backdrop-blur-md rounded-[28px] sm:rounded-[32px] border-2 transition-colors duration-300 group shrink-0 cursor-pointer overflow-hidden"
+                className="relative flex flex-col items-center justify-center w-[240px] h-[270px] sm:w-[290px] sm:h-[320px] p-5 sm:p-6 bg-[#FAF0E6]/95 rounded-[28px] sm:rounded-[32px] border-2 transition-colors duration-300 group shrink-0 cursor-pointer overflow-hidden"
               >
                 {/* Inner decorative dashed border */}
                 <div className="absolute inset-3 rounded-[18px] sm:rounded-[22px] border-2 border-dashed border-[#E7D6C5]/85 group-hover:border-cashmere/45 transition-colors duration-500 pointer-events-none" />

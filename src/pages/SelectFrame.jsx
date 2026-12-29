@@ -1,45 +1,18 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
-import { chromaKeyFrame } from '../utils/frameUtils';
+import { getFrameImagePath } from '../utils/frameUtils';
 import { X, Check } from 'lucide-react';
 
-// Replace green pixels with white for preview thumbnails
-const chromaKeyToWhite = (src) => {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const d = imageData.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const r = d[i], g = d[i+1], b = d[i+2];
-        if (g > 100 && g > r * 1.1 && g > b + 15) {
-          d[i] = 255; d[i+1] = 255; d[i+2] = 255;
-        }
-      }
-      ctx.putImageData(imageData, 0, 0);
-      resolve(canvas.toDataURL('image/png'));
-    };
-    img.onerror = () => resolve(src);
-    img.src = src;
-  });
-};
-
 const FRAMES = [
-  { id: 'frame3_1', name: 'Classic Strip', desc: 'Clean vertical strip layout.', image: '/frame3_1.png', slots: 3 },
-  { id: 'frame4_1', name: 'Grid Classic', desc: 'Four-photo grid layout.', image: '/frame4_1.png', slots: 4 },
+  { id: 'frame3_1', name: 'Classic Strip', desc: 'Clean vertical strip layout.', slots: 3 },
+  { id: 'frame4_1', name: 'Grid Classic', desc: 'Four-photo grid layout.', slots: 4 },
 ];
 
 const SelectFrame = () => {
   const navigate = useNavigate();
-  const { photos, photoCount, frame, setFrame, setFramePhotosMapping, setProcessedFrameUrl } = usePhotography();
+  const { photos, photoCount, frame, setFrame, setFramePhotosMapping } = usePhotography();
 
   // Filter frames by supported photo slot count
   const filteredFrames = FRAMES.filter(f => f.slots === photoCount);
@@ -56,27 +29,11 @@ const SelectFrame = () => {
   // Mapping array: index maps to photo index.
   const [photoMapping, setPhotoMapping] = useState([]);
 
-  // Chroma key previews (green → white)
-  const [previewImages, setPreviewImages] = useState({});
-  useEffect(() => {
-    FRAMES.forEach(f => {
-      chromaKeyToWhite(f.image).then(dataUrl => {
-        setPreviewImages(prev => ({ ...prev, [f.id]: dataUrl }));
-      });
-    });
-  }, []);
-
-  const handleSelect = async (frameId) => {
+  const handleSelect = (frameId) => {
     setSelectedFrame(frameId);
     setFrame(frameId);
     const defaultMapping = [...Array(photoCount)].map((_, i) => i);
     setFramePhotosMapping(defaultMapping);
-    // Chroma key frame sekarang (green→transparent) sebelum masuk Result
-    const frameData = FRAMES.find(f => f.id === frameId);
-    if (frameData) {
-      const processed = await chromaKeyFrame(frameData.image);
-      setProcessedFrameUrl(processed);
-    }
     navigate('/result');
   };
 
@@ -86,15 +43,9 @@ const SelectFrame = () => {
     setIsModalOpen(true);
   };
 
-  const handleConfirm = async () => {
+  const handleConfirm = () => {
     setFrame(activeFrameId);
     setFramePhotosMapping(photoMapping);
-    // Chroma key frame sekarang (green→transparent) sebelum masuk Result
-    const frameData = FRAMES.find(f => f.id === activeFrameId);
-    if (frameData) {
-      const processed = await chromaKeyFrame(frameData.image);
-      setProcessedFrameUrl(processed);
-    }
     setIsModalOpen(false);
     navigate('/result');
   };
@@ -103,8 +54,8 @@ const SelectFrame = () => {
     <div className="h-screen overflow-y-auto md:overflow-hidden bg-silk flex flex-col font-sans relative">
       {/* Decorative background image */}
       <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none opacity-40 mix-blend-overlay z-0"
-        style={{ backgroundImage: "url('/bg_landingpage.png')" }}
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0"
+        style={{ backgroundImage: "url('/bg_soft.webp')" }}
       />
 
       <main className="relative z-10 flex-1 p-3 sm:p-4 md:p-6 max-w-[1100px] mx-auto w-full flex flex-col gap-4 sm:gap-6 min-h-0">
@@ -139,7 +90,7 @@ const SelectFrame = () => {
                 }}
               >
                 <img 
-                  src={previewImages[frameData.id] || frameData.image} 
+                  src={getFrameImagePath(frameData.id)} 
                   alt={frameData.name}
                   className="absolute inset-0 w-full h-full object-contain p-2 sm:p-3"
                 />

@@ -1,4 +1,5 @@
-// Shared frame utilities: green-screen chroma key, slot configs, canvas composition.
+// Shared frame utilities: slot configs, canvas composition.
+// Frame .webp sudah transparan di area foto (dibuat oleh scripts/optimize_images.py).
 // Used by Result.jsx and Recap.jsx.
 
 export const FRAME_CONFIGS = {
@@ -23,36 +24,8 @@ export const FRAME_CONFIGS = {
 };
 
 export const getFrameImagePath = (frame) => {
-  const map = { frame3_1: '/frame3_1.png', frame4_1: '/frame4_1.png' };
-  return map[frame] || '/frame3_1.png';
-};
-
-// Chroma key: green → transparent (untuk frame overlay di atas foto/video)
-export const chromaKeyFrame = (src) => {
-  return new Promise((resolve) => {
-    const img = new window.Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i], g = data[i + 1], b = data[i + 2];
-        if (g > 100 && g > r * 1.1 && g > b + 15) {
-          const greenness = Math.min(1, (g - Math.max(r, b)) / 80);
-          data[i + 3] = Math.round(data[i + 3] * (1 - greenness));
-        }
-      }
-      ctx.putImageData(imageData, 0, 0);
-      resolve(canvas.toDataURL('image/png'));
-    };
-    img.onerror = () => resolve(src);
-    img.src = src;
-  });
+  const map = { frame3_1: '/frame3_1.webp', frame4_1: '/frame4_1.webp' };
+  return map[frame] || '/frame3_1.webp';
 };
 
 export const loadImg = (src) => new Promise((resolve, reject) => {
@@ -64,7 +37,7 @@ export const loadImg = (src) => new Promise((resolve, reject) => {
 });
 
 // Komposisi foto ber-frame pada canvas 1200x1800 (untuk download PNG & share)
-export const composeCanvas = async (photos, photoCount, frame, framePhotosMapping, processedFrame) => {
+export const composeCanvas = async (photos, photoCount, frame, framePhotosMapping) => {
   const W = 1200, H = 1800;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -90,10 +63,8 @@ export const composeCanvas = async (photos, photoCount, frame, framePhotosMappin
     ctx.drawImage(p, (p.width - sw) / 2, (p.height - sh) / 2, sw, sh, x, y, w, h);
   }
 
-  if (processedFrame) {
-    const f = await loadImg(processedFrame);
-    ctx.drawImage(f, 0, 0, W, H);
-  }
+  const f = await loadImg(getFrameImagePath(frame));
+  ctx.drawImage(f, 0, 0, W, H);
   return canvas;
 };
 
@@ -109,6 +80,31 @@ export const composePlainCanvas = async (photoSrc, W = 1200, H = 1800) => {
   const sw = W / scale, sh = H / scale;
   ctx.drawImage(p, (p.width - sw) / 2, (p.height - sh) / 2, sw, sh, 0, 0, W, H);
   return canvas;
+};
+
+// Foto upload dari HP bisa >10 MB; perkecil dulu supaya halaman berikutnya tetap ringan.
+export const fileToPhoto = async (file, maxSide = 1600) => {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF'; // JPEG tidak punya transparansi
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvas.toDataURL('image/jpeg', 0.92);
+  } catch {
+    // Format yang tidak bisa didecode di sini: pakai file aslinya
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
 };
 
 export const downloadDataUrl = (dataUrl, filename) => {

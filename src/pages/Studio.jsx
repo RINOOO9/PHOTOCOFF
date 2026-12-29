@@ -1,37 +1,141 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Camera, ArrowRight, Trash2, Aperture } from 'lucide-react';
+import { Camera, CameraOff, ArrowRight, Trash2, Aperture } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
+
+const CAMERA_ERRORS = {
+  NotAllowedError: 'Camera access is blocked. Allow it in your browser settings, then try again.',
+  NotFoundError: 'No camera was found. Connect one, then try again.',
+  NotReadableError: 'The camera is being used by another app. Close it, then try again.',
+};
 
 const Studio = () => {
   const navigate = useNavigate();
   const { method, photoCount, setPhotos: setContextPhotos, addDeletedPhoto, addRetakenPhoto, setLiveClips } = usePhotography();
-  const [photos, setPhotos] = useState([]);
+  const [photos, setPhotos] = useState([]); // [{ id, src }]
   const [flash, setFlash] = useState(false);
   const [countdown, setCountdown] = useState(null);
-  const [isRecordingClip, setIsRecordingClip] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState('');
   const videoRef = useRef(null);
   const timerRef = useRef(null);
   const streamRef = useRef(null);
-  const recorderRef = useRef(null);
-  const clipChunksRef = useRef([]);
-  const liveClipsRef = useRef([]); // 1:1 dengan photos berdasarkan index
-  const recordingTimeoutRef = useRef(null);
-  const drawFrameRef = useRef(null);
+  const cameraRequestRef = useRef(0);
+  const nextPhotoIdRef = useRef(1);
+  const recordingRef = useRef(null); // rekaman aktif: { id, recorder, done, discarded, ... }
+  const clipsRef = useRef({}); // photo id -> clip URL
 
   const startCamera = async () => {
+    const requestId = ++cameraRequestRef.current;
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({
         video: { aspectRatio: 4 / 3, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30, max: 60 } }
       });
+      // Halaman sudah ditinggalkan / ada permintaan yang lebih baru
+      if (requestId !== cameraRequestRef.current) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        return;
+      }
       streamRef.current = mediaStream;
+      mediaStream.getVideoTracks()[0]?.addEventListener('ended', () => {
+        if (streamRef.current !== mediaStream) return;
+        setCameraReady(false);
+        setCameraError('The camera was disconnected. Reconnect it, then try again.');
+      });
       if (videoRef.current) {
         videoRef.current.srcObject = mediaStream;
       }
     } catch (err) {
+      if (requestId !== cameraRequestRef.current) return;
       console.error("Error accessing camera:", err);
+      setCameraError(CAMERA_ERRORS[err.name] || 'The camera could not be started. Check your browser and device settings.');
     }
+  };
+
+  const retryCamera = () => {
+    setCameraError('');
+    setCameraReady(false);
+    startCamera();
+  };
+
+  const REC_W = 640, REC_H = 480;
+
+  // Rekam dari canvas kecil 640x480 @30fps (bukan stream kamera mentah) supaya
+  // video live yang dihasilkan ringan decode & halus saat diputar.
+  // Clip disimpan berdasarkan id foto, jadi tidak bisa tertukar dengan foto lain.
+  const startRecording = (photoId) => {
+    const video = videoRef.current;
+    if (!streamRef.current || !video || !video.videoWidth) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = REC_W;
+    canvas.height = REC_H;
+    const ctx = canvas.getContext('2d');
+
+    try {
+      const stream = canvas.captureStream(30);
+      const mimeType = ['video/webm;codecs=vp8', 'video/webm']
+        .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+      const recorder = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        videoBitsPerSecond: 5000000,
+      });
+      const chunks = [];
+      const recording = { id: photoId, recorder, discarded: false };
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recording.done = new Promise((resolve) => {
+        recorder.onstop = () => {
+          if (!recording.discarded && chunks.length > 0) {
+            clipsRef.current[photoId] = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+          }
+          resolve();
+        };
+      });
+
+      // Gambar sekali per frame kamera (~30x/detik), bukan per refresh layar
+      const scheduleDraw = () => (video.requestVideoFrameCallback
+        ? video.requestVideoFrameCallback(draw)
+        : requestAnimationFrame(draw));
+      const draw = () => {
+        // Berhenti menggambar begitu perekam tidak aktif lagi
+        if (recorder.state === 'inactive') return;
+        ctx.save();
+        ctx.translate(REC_W, 0);
+        ctx.scale(-1, 1); // cerminkan agar sama dengan tampilan take-photo
+        ctx.drawImage(video, 0, 0, REC_W, REC_H);
+        ctx.restore();
+        scheduleDraw();
+      };
+
+      recorder.start();
+      scheduleDraw();
+      // Batas maksimal clip: 10 detik sejak mulai (termasuk momen SESUDAH foto terambil)
+      recording.timeout = setTimeout(() => {
+        if (recorder.state !== 'inactive') recorder.stop();
+      }, 10000);
+      recordingRef.current = recording;
+    } catch { /* MediaRecorder not supported, skip */ }
+  };
+
+  // Selesaikan rekaman aktif dan tunggu sampai clip-nya tersimpan
+  const stopActiveRecording = async () => {
+    const recording = recordingRef.current;
+    if (!recording) return;
+    clearTimeout(recording.timeout);
+    if (recording.recorder.state !== 'inactive') recording.recorder.stop();
+    await recording.done;
+    if (recordingRef.current === recording) recordingRef.current = null;
+  };
+
+  // Buang rekaman aktif tanpa menyimpan clip-nya
+  const discardActiveRecording = () => {
+    const recording = recordingRef.current;
+    if (!recording) return;
+    recording.discarded = true;
+    clearTimeout(recording.timeout);
+    if (recording.recorder.state !== 'inactive') recording.recorder.stop();
+    recordingRef.current = null;
   };
 
   useEffect(() => {
@@ -44,112 +148,30 @@ const Studio = () => {
       startCamera();
     }
     return () => {
+      cameraRequestRef.current += 1;
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       }
       if (timerRef.current) {
         clearInterval(timerRef.current);
       }
-      if (recordingTimeoutRef.current) {
-        clearTimeout(recordingTimeoutRef.current);
-      }
+      discardActiveRecording();
     };
   }, [method, navigate]);
 
-  const isRecorderActive = () => recorderRef.current && recorderRef.current.state !== 'inactive';
-
-  const REC_W = 640, REC_H = 480;
-
-  // Rekam dari canvas kecil 640x480 @30fps (bukan stream kamera mentah) supaya
-  // video live yang dihasilkan ringan decode & halus saat diputar.
-  const startRecording = () => {
-    if (!streamRef.current) return;
-    if (isRecorderActive()) return;
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = REC_W;
-    canvas.height = REC_H;
-    const ctx = canvas.getContext('2d');
-
-    const draw = () => {
-      // Berhenti menggambar begitu perekam tidak aktif lagi
-      if (!isRecorderActive()) return;
-      ctx.save();
-      ctx.translate(REC_W, 0);
-      ctx.scale(-1, 1); // cerminkan agar sama dengan tampilan take-photo
-      ctx.drawImage(video, 0, 0, REC_W, REC_H);
-      ctx.restore();
-      drawFrameRef.current = requestAnimationFrame(draw);
-    };
-    drawFrameRef.current = requestAnimationFrame(draw);
-
-    try {
-      const stream = canvas.captureStream(30);
-      const mimeType = ['video/webm;codecs=vp8', 'video/webm']
-        .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
-      const recorder = new MediaRecorder(stream, {
-        ...(mimeType ? { mimeType } : {}),
-        videoBitsPerSecond: 5000000,
-      });
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) clipChunksRef.current.push(e.data); };
-      recorderRef.current = recorder;
-      recorder.start();
-    } catch { /* MediaRecorder not supported, skip */ }
-  };
-
-  // Selesaikan rekaman aktif dan simpan clip-nya ke liveClipsRef
-  const stopActiveRecording = async () => {
-    const recorder = recorderRef.current;
-    if (recordingTimeoutRef.current) {
-      clearTimeout(recordingTimeoutRef.current);
-      recordingTimeoutRef.current = null;
+  // Buang clip milik satu foto, baik yang masih direkam maupun yang sudah jadi
+  const removeClip = (photoId) => {
+    if (recordingRef.current?.id === photoId) discardActiveRecording();
+    if (clipsRef.current[photoId]) {
+      URL.revokeObjectURL(clipsRef.current[photoId]);
+      delete clipsRef.current[photoId];
     }
-    if (drawFrameRef.current) {
-      cancelAnimationFrame(drawFrameRef.current);
-      drawFrameRef.current = null;
-    }
-    if (!recorder || recorder.state === 'inactive') {
-      recorderRef.current = null;
-      return;
-    }
-    await new Promise((resolve) => {
-      recorder.onstop = () => resolve();
-      recorder.stop();
-    });
-    recorderRef.current = null;
-    if (clipChunksRef.current.length > 0) {
-      const clipUrl = URL.createObjectURL(new Blob(clipChunksRef.current, { type: 'video/webm' }));
-      liveClipsRef.current = [...liveClipsRef.current, clipUrl];
-      clipChunksRef.current = [];
-    }
-    setIsRecordingClip(false);
-  };
-
-  // Buang rekaman aktif (dipakai saat foto terakhir dihapus/retake)
-  const discardActiveRecording = () => {
-    if (recordingTimeoutRef.current) {
-      clearTimeout(recordingTimeoutRef.current);
-      recordingTimeoutRef.current = null;
-    }
-    if (drawFrameRef.current) {
-      cancelAnimationFrame(drawFrameRef.current);
-      drawFrameRef.current = null;
-    }
-    const recorder = recorderRef.current;
-    if (recorder && recorder.state !== 'inactive') {
-      recorder.onstop = null;
-      recorder.stop();
-    }
-    recorderRef.current = null;
-    clipChunksRef.current = [];
-    setIsRecordingClip(false);
   };
 
   const capturePhoto = () => {
     const video = videoRef.current;
-    if (!video) return null;
+    if (!video || !video.videoWidth) return null;
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -160,27 +182,27 @@ const Studio = () => {
     return canvas.toDataURL('image/jpeg');
   };
 
-  const triggerCapture = () => {
-    const photoData = capturePhoto();
-    if (!photoData) return;
-    setPhotos(prev => {
-      if (prev.length >= photoCount) return prev;
-      return [...prev, photoData];
-    });
+  const triggerCapture = (photoId) => {
+    const src = capturePhoto();
+    if (!src) {
+      removeClip(photoId);
+      return;
+    }
+    setPhotos(prev => [...prev, { id: photoId, src }]);
   };
 
   const startCountdown = async () => {
-    if (photos.length >= photoCount || countdown !== null) return;
+    if (!cameraReady || photos.length >= photoCount || countdown !== null) return;
+
+    let count = 1;
+    setCountdown(count);
 
     // Tutup clip foto sebelumnya dulu, supaya tiap foto punya clip sendiri (1:1)
     await stopActiveRecording();
 
     // Mulai rekaman: mencakup momen SEBELUM foto diambil
-    startRecording();
-    setIsRecordingClip(true);
-
-    let count = 1;
-    setCountdown(count);
+    const photoId = nextPhotoIdRef.current++;
+    startRecording(photoId);
 
     timerRef.current = setInterval(() => {
       count += 1;
@@ -190,67 +212,44 @@ const Studio = () => {
         clearInterval(timerRef.current);
         setCountdown(null);
         // Foto diambil di tengah rekaman
-        triggerCapture();
+        triggerCapture(photoId);
       }
     }, 1000);
-
-    const myRecorder = recorderRef.current;
-
-    // Batas maksimal clip: berhenti 10 detik setelah mulai (momen SESUDAH foto terambil).
-    // Guard identitas: hanya menghentikan clip milik foto ini, bukan clip foto berikutnya.
-    recordingTimeoutRef.current = setTimeout(() => {
-      if (recorderRef.current === myRecorder) {
-        stopActiveRecording();
-      }
-    }, 10000);
   };
 
-  const deletePhoto = (indexToDelete) => {
-    const deletedPhotoData = photos[indexToDelete];
-    if (deletedPhotoData) {
-      addDeletedPhoto(deletedPhotoData);
-    }
-
-    if (indexToDelete === photos.length - 1) {
-      // Foto terakhir: clip yang sedang/baru direkam miliknya, buang rekaman aktif.
-      // liveClipsRef belum berisi clip aktif, jadi tidak perlu dipotong.
-      discardActiveRecording();
-    } else {
-      // Foto di tengah/awal: buang clip pada index yang sama agar tetap 1:1.
-      liveClipsRef.current = liveClipsRef.current.filter((_, i) => i !== indexToDelete);
-    }
-
-    setPhotos(photos.filter((_, index) => index !== indexToDelete));
+  const deletePhoto = (photo) => {
+    addDeletedPhoto(photo.src);
+    removeClip(photo.id);
+    setPhotos(prev => prev.filter(p => p.id !== photo.id));
   };
 
   const retakeLast = () => {
-    if (photos.length === 0) return;
     const lastPhoto = photos[photos.length - 1];
-    if (lastPhoto) {
-      addRetakenPhoto(lastPhoto);
-    }
-    setPhotos(photos.slice(0, -1));
-    if (isRecorderActive()) {
-      // Clip untuk foto terakhir masih direkam, buang saja
-      discardActiveRecording();
-    } else {
-      liveClipsRef.current = liveClipsRef.current.slice(0, -1);
-    }
+    if (!lastPhoto) return;
+    addRetakenPhoto(lastPhoto.src);
+    removeClip(lastPhoto.id);
+    setPhotos(prev => prev.filter(p => p.id !== lastPhoto.id));
   };
 
+  const isComplete = photos.length === photoCount;
+  const shutterDisabled = !cameraReady || isComplete || countdown !== null;
+
   const handleNext = async () => {
-    // Pastikan clip foto terakhir sudah selesai & masuk daftar sebelum pindah halaman
+    if (!isComplete) return;
+    // Pastikan clip foto terakhir sudah selesai & tersimpan sebelum pindah halaman
     await stopActiveRecording();
-    setContextPhotos(photos);
-    setLiveClips(liveClipsRef.current);
+    // Index clip selalu sama dengan index foto; null jika foto itu tidak punya clip
+    const clips = photos.map(p => clipsRef.current[p.id] ?? null);
+    setContextPhotos(photos.map(p => p.src));
+    setLiveClips(clips.some(Boolean) ? clips : []);
     navigate('/select-frame');
   };
 
   return (
     <div className="h-screen overflow-hidden w-screen bg-silk flex flex-col items-center py-2 sm:py-4 md:py-8 font-sans relative">
       <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none opacity-40 mix-blend-overlay z-0"
-        style={{ backgroundImage: "url('/bg_landingpage.png')" }}
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0"
+        style={{ backgroundImage: "url('/bg_soft.webp')" }}
       />
 
       <AnimatePresence>
@@ -276,7 +275,20 @@ const Studio = () => {
             </div>
 
             {method === 'camera' && (
-              <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover scale-x-[-1]" />
+              <video ref={videoRef} autoPlay playsInline onLoadedData={() => setCameraReady(true)} className="w-full h-full object-cover scale-x-[-1]" />
+            )}
+
+            {cameraError && (
+              <div role="alert" className="absolute inset-0 z-20 bg-[#111] flex flex-col items-center justify-center gap-3 sm:gap-4 p-6 text-center">
+                <CameraOff className="w-7 h-7 sm:w-9 sm:h-9 text-white/70" strokeWidth={1.5} />
+                <p className="text-xs sm:text-sm text-white/80 font-sans leading-relaxed max-w-xs">{cameraError}</p>
+                <button
+                  onClick={retryCamera}
+                  className="px-5 py-2 sm:py-2.5 bg-white text-wood rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] font-sans cursor-pointer hover:bg-cashmere transition-colors"
+                >
+                  Try Again
+                </button>
+              </div>
             )}
           </div>
 
@@ -309,10 +321,10 @@ const Studio = () => {
               </button>
 
               <motion.button
-                whileHover={{ scale: (photos.length >= photoCount || countdown !== null) ? 1 : 1.05 }}
-                whileTap={{ scale: (photos.length >= photoCount || countdown !== null) ? 1 : 0.9 }}
+                whileHover={{ scale: shutterDisabled ? 1 : 1.05 }}
+                whileTap={{ scale: shutterDisabled ? 1 : 0.9 }}
                 onClick={startCountdown}
-                disabled={photos.length >= photoCount || countdown !== null}
+                disabled={shutterDisabled}
                 className="mx-auto w-[56px] h-[56px] sm:w-[80px] sm:h-[80px] rounded-full flex items-center justify-center bg-[#30150E] shadow-[0_15px_30px_rgba(48,21,14,0.2)] z-10 disabled:opacity-50 cursor-pointer"
               >
                 <Aperture className={`w-7 h-7 sm:w-10 sm:h-10 text-white stroke-[1.5] ${countdown !== null ? 'animate-spin' : ''}`} />
@@ -332,10 +344,10 @@ const Studio = () => {
               <div key={i} className={`group flex-shrink-0 w-[80px] h-[60px] rounded-[10px] relative overflow-hidden transition-all ${photos[i] ? 'shadow-md ring-1 ring-wood/10' : 'bg-[#FFF9F6] border-2 border-dashed border-[#F3A0AA]/40'} flex items-center justify-center`}>
                 {photos[i] ? (
                   <>
-                    <img src={photos[i]} className="w-full h-full object-cover absolute inset-0" alt={`Captured ${i + 1}`} />
+                    <img src={photos[i].src} className="w-full h-full object-cover absolute inset-0" alt={`Captured ${i + 1}`} />
                     <div className="absolute inset-0 bg-black/40 opacity-0 active:opacity-100 transition-opacity flex items-center justify-center">
                       <button
-                        onClick={() => deletePhoto(i)}
+                        onClick={() => deletePhoto(photos[i])}
                         className="p-1.5 bg-white/20 hover:bg-[#91545B] rounded-full backdrop-blur-md text-white transition-all cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -359,10 +371,10 @@ const Studio = () => {
               <div key={i} className={`group min-h-0 w-full rounded-[16px] relative overflow-hidden transition-all ${photos[i] ? 'shadow-md ring-1 ring-wood/10' : 'bg-[#FFF9F6] border-2 border-dashed border-[#F3A0AA]/40'} flex items-center justify-center`}>
                 {photos[i] ? (
                   <>
-                    <img src={photos[i]} className="w-full h-full object-cover absolute inset-0" alt={`Captured ${i + 1}`} />
+                    <img src={photos[i].src} className="w-full h-full object-cover absolute inset-0" alt={`Captured ${i + 1}`} />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <button
-                        onClick={() => deletePhoto(i)}
+                        onClick={() => deletePhoto(photos[i])}
                         className="p-3 bg-white/20 hover:bg-[#91545B] rounded-full backdrop-blur-md text-white transition-all transform hover:scale-110 active:scale-95 cursor-pointer"
                       >
                         <Trash2 className="w-5 h-5" strokeWidth={1.5} />
@@ -382,9 +394,9 @@ const Studio = () => {
           </div>
 
           <motion.button
-            disabled={photos.length === 0}
+            disabled={!isComplete}
             onClick={handleNext}
-            className={`mt-3 sm:mt-6 w-full py-2.5 sm:py-3.5 rounded-xl flex items-center justify-center gap-2 font-sans text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] transition-all flex-shrink-0 cursor-pointer ${photos.length > 0 ? 'bg-[#91545B] text-white hover:bg-[#7a4249] shadow-[0_10px_20px_rgba(145,84,91,0.2)]' : 'bg-wood/5 text-wood/30 cursor-not-allowed'}`}
+            className={`mt-3 sm:mt-6 w-full py-2.5 sm:py-3.5 rounded-xl flex items-center justify-center gap-2 font-sans text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] transition-all flex-shrink-0 cursor-pointer ${isComplete ? 'bg-[#91545B] text-white hover:bg-[#7a4249] shadow-[0_10px_20px_rgba(145,84,91,0.2)]' : 'bg-wood/5 text-wood/30 cursor-not-allowed'}`}
           >
             NEXT STEP
             <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-1" />

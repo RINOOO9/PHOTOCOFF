@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import DriftWall from '../components/DriftWall';
 
 const BG_SOURCES = [1, 2, 3, 4, 5, 6].map((n) => ({
-  image: `/bghomepage_${n}.jpeg`,
+  image: `/bghomepage_${n}.webp`,
   title: `Photo ${n}`
 }));
 
