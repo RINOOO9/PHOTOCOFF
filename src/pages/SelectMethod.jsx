@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
 import { fileToPhoto, getFrameImagePath, getPhotoShape } from '../utils/frameUtils';
 import { filterPhoto } from '../utils/filters';
-import { FilterLayers, FilterPicker } from '../components/PhotoFilter';
+import { FilterPicker, FilteredImage } from '../components/PhotoFilter';
 import ChoiceCard, { CameraArt, PrintsArt, FrameArt } from '../components/ChoiceCard';
 
 const stepMotion = {
@@ -120,11 +120,11 @@ const SelectMethod = () => {
           <motion.div key="step2" {...stepMotion} className="relative w-full max-w-5xl flex flex-col items-center gap-5 sm:gap-6">
             <StepHeading title="How many photos?">Each photo is printed twice, so you can share a strip.</StepHeading>
             <div className={CHOICES}>
-              <ChoiceCard tone="star" title="3 photos" description="Classic Strip, with roomy square windows." onClick={() => handleSelectCount(3)}>
-                <FrameArt src={getFrameImagePath('frame3_1')} tilt="-rotate-3" />
+              <ChoiceCard tone="star" title="3 photos" description="Three big photos on each strip." onClick={() => handleSelectCount(3)}>
+                <FrameArt src={getFrameImagePath('frame3_denim')} tilt="-rotate-3" />
               </ChoiceCard>
-              <ChoiceCard tone="denim" title="4 photos" description="Grid Classic, with wide oval windows." onClick={() => handleSelectCount(4)}>
-                <FrameArt src={getFrameImagePath('frame4_1')} tilt="rotate-3" />
+              <ChoiceCard tone="denim" title="4 photos" description="Four wide photos on each strip." onClick={() => handleSelectCount(4)}>
+                <FrameArt src={getFrameImagePath('frame4_gingham')} tilt="rotate-3" />
               </ChoiceCard>
             </div>
             <BackButton onClick={() => { setStep(1); setSelectedMethod(null); }} />
@@ -145,7 +145,7 @@ const SelectMethod = () => {
                   {uploadedFiles[i] ? (
                     <>
                       <img src={uploadedFiles[i]} className="w-full h-full object-cover rounded-[10px]" alt={`Uploaded ${i + 1}`} />
-                      <FilterLayers filter={uploadFilter} />
+                      <FilteredImage src={uploadedFiles[i]} filter={uploadFilter} ratio={getPhotoShape(uploadPhotoCount).ratio} />
                       <button
                         type="button"
                         onClick={() => handleDeleteUploaded(i)}

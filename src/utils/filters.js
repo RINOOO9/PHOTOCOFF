@@ -1,13 +1,13 @@
 import { loadImg } from './frameUtils';
 
 // Tiap filter adalah lapisan warna [mode campuran, warna].
-// Mode & warna yang sama dipakai di layar (CSS mix-blend-mode) dan di canvas,
+// Pratinjau dan foto hasil sama-sama digambar lewat applyFilter,
 // jadi yang terlihat di kamera = yang tersimpan, juga di Safari.
 export const FILTERS = [
   { id: 'none', name: 'Original', swatch: '#F3A0AA', layers: [] },
   { id: 'mono', name: 'B&W', swatch: '#6b6b6b', layers: [['color', '#808080']] },
-  { id: 'sepia', name: 'Sepia', swatch: '#8F6B45', layers: [['color', '#8F6B45']] },
-  { id: 'warm', name: 'Warm', swatch: '#F0A04B', layers: [['soft-light', 'rgba(255, 150, 60, 0.5)']] },
+  { id: 'sepia', name: 'Sepia', swatch: '#8F6B45', layers: [['color', '#8F6A42'], ['multiply', '#FFEBCC'], ['screen', '#3A2A1C']] },
+  { id: 'warm', name: 'Warm', swatch: '#F0A04B', layers: [['soft-light', 'rgba(255, 140, 40, 0.65)'], ['multiply', '#FFF1DC']] },
 ];
 
 export const getFilterLayers = (id) => FILTERS.find(f => f.id === id)?.layers ?? [];

@@ -25,7 +25,7 @@ const Landing = () => {
   const shuffledItems = useMemo(() => shuffleItems(BG_SOURCES, 20), []);
 
   return (
-    <div className="min-h-screen h-screen flex flex-col items-center justify-center p-6 text-center relative overflow-hidden bg-[#F7B993]">
+    <div className="min-h-screen h-screen flex flex-col items-center justify-center p-6 text-center relative overflow-hidden bg-[#FBD3DB]">
       {/* Drift Wall animation background */}
       <div className="absolute inset-0 z-0" style={{ width: '100%', height: '100%' }}>
         <DriftWall
@@ -36,8 +36,8 @@ const Landing = () => {
           tileHeight={220}
           speed={30}
           fade={0}
-          dim={0.35}
-          overlayColor="rgba(0, 0, 0, 0.45)"
+          dim={0.5}
+          overlayColor="rgba(244, 160, 180, 0.6)"
           parallax={0}
         />
       </div>
@@ -47,7 +47,7 @@ const Landing = () => {
         <div
           className="w-[500px] h-[400px] md:w-[700px] md:h-[500px] rounded-full"
           style={{
-            background: 'radial-gradient(ellipse, rgba(247,185,147,0.85) 0%, rgba(247,185,147,0.4) 45%, transparent 70%)',
+            background: 'radial-gradient(ellipse, rgba(255,232,237,0.96) 0%, rgba(253,220,227,0.7) 45%, transparent 70%)',
           }}
         />
       </div>
@@ -59,17 +59,16 @@ const Landing = () => {
         className="relative z-10 flex flex-col items-center space-y-4 max-w-xl mx-auto"
       >
         <h1
-          className="text-6xl md:text-[80px] font-black text-white tracking-tight leading-none uppercase font-serif"
+          className="text-[clamp(2.25rem,13vw,3.75rem)] md:text-[80px] font-black text-star tracking-tight leading-none uppercase font-serif"
           style={{
-            textShadow: '0 0 60px rgba(247,185,147,0.9), 0 0 120px rgba(247,185,147,0.5), 0 4px 24px rgba(48,21,14,0.5)',
-            WebkitTextStroke: '1px rgba(48,21,14,0.15)',
+            textShadow: '0 0 24px rgba(255,240,243,0.95), 0 0 70px rgba(255,240,243,0.8)',
           }}
         >
           PhotoCoff
         </h1>
         <p
-          className="text-[10px] md:text-[12px] uppercase tracking-[0.5em] text-white/90 font-sans font-semibold"
-          style={{ textShadow: '0 2px 12px rgba(48,21,14,0.4)' }}
+          className="text-[10px] md:text-[12px] uppercase tracking-[0.22em] sm:tracking-[0.5em] text-wood font-sans font-semibold"
+          style={{ textShadow: '0 0 12px rgba(255,240,243,0.95)' }}
         >
           Make a Beautiful Moments with us!
         </p>
@@ -77,9 +76,9 @@ const Landing = () => {
         <div className="pt-8">
           <motion.button
             onClick={handleStart}
-            whileHover={{ scale: 1.05, backgroundColor: "#FFF0E5" }}
+            whileHover={{ scale: 1.05, backgroundColor: "#FFF0F3" }}
             whileTap={{ scale: 0.98 }}
-            className="group relative inline-flex items-center justify-center gap-2 px-10 py-3.5 bg-white text-wood rounded-full font-sans text-[11px] md:text-sm font-bold tracking-widest transition-all shadow-2xl shadow-black/25"
+            className="group relative inline-flex items-center justify-center gap-2 px-10 py-3.5 bg-white text-wood rounded-full font-sans text-[11px] md:text-sm font-bold tracking-widest transition-all shadow-xl shadow-star/25"
           >
             GET STARTED
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -89,10 +88,10 @@ const Landing = () => {
 
       {/* Bottom Logo/Icon */}
       <div className="absolute bottom-10 flex flex-col items-center gap-4 opacity-40 z-10">
-        <div className="w-8 h-8 border border-white/50 rounded-full flex items-center justify-center p-1.5">
-          <div className="w-full h-full border border-white/50 rounded-full relative">
+        <div className="w-8 h-8 border border-star/60 rounded-full flex items-center justify-center p-1.5">
+          <div className="w-full h-full border border-star/60 rounded-full relative">
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-1 h-1 bg-white/50 rounded-full" />
+              <div className="w-1 h-1 bg-star/60 rounded-full" />
             </div>
           </div>
         </div>

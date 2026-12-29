@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useState, useContext } from 'react';
+import { createContext, useCallback, useState, useContext } from 'react';
 
 const PhotographyContext = createContext();
 
@@ -23,7 +23,7 @@ export const PhotographyProvider = ({ children }) => {
     setRetakenPhotos(prev => [...prev, photoData]);
   };
 
-  const resetAll = () => {
+  const resetAll = useCallback(() => {
     setMethod(null);
     setPhotoCount(3);
     setPhotos([]);
@@ -34,7 +34,7 @@ export const PhotographyProvider = ({ children }) => {
     setLiveClips([]);
     setPrintNote('');
     setShowDate(true);
-  };
+  }, []);
 
   return (
     <PhotographyContext.Provider value={{
@@ -54,6 +54,11 @@ export const PhotographyProvider = ({ children }) => {
     </PhotographyContext.Provider>
   );
 };
+
+// Isi sesi dari luar (Recap lewat QR) untuk komponen yang memakai usePhotography
+export const SharedPhotographyProvider = ({ session, children }) => (
+  <PhotographyContext.Provider value={session}>{children}</PhotographyContext.Provider>
+);
 
 export const usePhotography = () => {
   const context = useContext(PhotographyContext);

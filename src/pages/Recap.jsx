@@ -4,6 +4,8 @@ import { Camera, Download, Loader2, Check, Play, Image as ImageIcon, Film } from
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
 import PrintPreview from '../components/PrintPreview';
+import StoryButton from '../components/StoryButton';
+import { KEEP_DAYS } from '../utils/cloudRecap';
 import {
   composeCanvas,
   composePlainCanvas,
@@ -11,7 +13,7 @@ import {
   getCaptionText,
   getPhotoShape,
   downloadDataUrl,
-  downloadBlobUrl,
+  downloadVideo,
 } from '../utils/frameUtils';
 
 const TABS = [
@@ -22,7 +24,9 @@ const TABS = [
 
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
-const fileName = (name, ext) => `photocoff-${name}-${Date.now()}.${ext}`;
+const videoName = (name) => `photocoff-${name}-${Date.now()}`;
+
+const fileName = (name, ext) => `${videoName(name)}.${ext}`;
 
 const savePose = (src, name) => downloadDataUrl(src, fileName(name, 'jpg'));
 
@@ -43,7 +47,7 @@ const Recap = () => {
   const navigate = useNavigate();
   const {
     photos, photoCount, frame, framePhotosMapping,
-    liveClips, deletedPhotos, retakenPhotos, resetAll, printNote, showDate,
+    liveClips, deletedPhotos, retakenPhotos, resetAll, printNote, showDate, takenAt, isShared,
   } = usePhotography();
 
   const savedClips = (liveClips || []).filter(Boolean);
@@ -71,21 +75,21 @@ const Recap = () => {
   const handleStartOver = () => { resetAll(); navigate('/'); };
 
   const savePhoto = async () => {
-    const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, getCaptionText(printNote, showDate));
+    const canvas = await composeCanvas(photos, photoCount, frame, framePhotosMapping, getCaptionText(printNote, showDate, takenAt));
     downloadDataUrl(canvas.toDataURL('image/png'), fileName('print', 'png'));
   };
 
   const saveLive = async () => {
     for (let i = 0; i < savedClips.length; i++) {
       if (i > 0) await wait(600);
-      downloadBlobUrl(savedClips[i], fileName(`live-${i + 1}`, 'webm'));
+      await downloadVideo(savedClips[i], videoName(`live-${i + 1}`));
     }
   };
 
   const saveGif = async () => {
     try {
       const blob = await generateGifVideo(photos, ratio);
-      downloadBlobUrl(URL.createObjectURL(blob), fileName('gif', 'webm'));
+      await downloadVideo(URL.createObjectURL(blob), videoName('gif'));
     } catch {
       // Browser tidak bisa merekam video: simpan tiap foto secara terpisah
       for (let i = 0; i < photos.length; i++) {
@@ -186,7 +190,7 @@ const Recap = () => {
             <div className="space-y-2">
               <h1 className="font-display text-[38px] sm:text-[46px] leading-[1.04] text-star lg:max-w-[270px]">Your prints are ready</h1>
               <p className="text-lg text-wood/80">
-                {photos.length} poses, {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                {photos.length} poses, {(takenAt || new Date()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
               </p>
             </div>
 
@@ -199,6 +203,8 @@ const Recap = () => {
               {saving ? <Loader2 className="w-6 h-6 animate-spin" /> : <Download className="w-6 h-6" strokeWidth={2.25} />}
               {saving ? `Saving ${saving.toLowerCase().replace('gif', 'GIF')}...` : 'Save everything'}
             </button>
+
+            <StoryButton />
 
             <ul className="lg:bg-white lg:rounded-[22px] lg:px-5 py-1 divide-y divide-wood/10 lg:shadow-[0_10px_26px_rgba(48,21,14,0.12)]">
               {outputs.map(output => (
@@ -217,7 +223,9 @@ const Recap = () => {
               ))}
             </ul>
 
-            <p className="text-[15px] text-wood/75">Save before you leave. Your photos disappear when this tab is closed.</p>
+            <p className="text-[15px] text-wood/75">{isShared
+                ? `Anyone with this link can see these photos. They are deleted ${KEEP_DAYS} days after the session.`
+                : 'Save before you leave. Your photos disappear when this tab is closed.'}</p>
           </div>
         </section>
 

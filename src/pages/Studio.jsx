@@ -3,9 +3,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Camera, CameraOff, ArrowRight, Trash2, Aperture, RotateCcw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { usePhotography } from '../context/PhotographyContext';
-import { drawCover, getPhotoShape } from '../utils/frameUtils';
+import { drawCover, getPhotoShape, getVideoType, warmUpRecorder } from '../utils/frameUtils';
 import { applyFilter } from '../utils/filters';
-import { FilterLayers, FilterPicker } from '../components/PhotoFilter';
+import { FilterPicker, FilteredVideo } from '../components/PhotoFilter';
 
 const CAMERA_ERRORS = {
   NotAllowedError: 'Camera access is blocked. Allow it in your browser settings, then try again.',
@@ -81,11 +81,10 @@ const Studio = () => {
 
     try {
       const stream = canvas.captureStream(30);
-      const mimeType = ['video/webm;codecs=vp8', 'video/webm']
-        .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+      const mimeType = getVideoType();
       const recorder = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),
-        videoBitsPerSecond: 5000000,
+        videoBitsPerSecond: 2500000,
       });
       const chunks = [];
       const recording = { id: photoId, recorder, discarded: false };
@@ -93,7 +92,7 @@ const Studio = () => {
       recording.done = new Promise((resolve) => {
         recorder.onstop = () => {
           if (!recording.discarded && chunks.length > 0) {
-            clipsRef.current[photoId] = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+            clipsRef.current[photoId] = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
           }
           resolve();
         };
@@ -282,15 +281,7 @@ const Studio = () => {
             style={{ aspectRatio: shape.ratio, '--ratio': shape.ratio }}
             className="viewfinder relative isolate bg-[#111] rounded-[14px] sm:rounded-[20px] overflow-hidden shadow-2xl ring-1 ring-wood/10 mx-auto"
           >
-            {shape.oval ? (
-              /* Area di luar oval tidak ikut tercetak di frame */
-              <svg className="absolute inset-0 w-full h-full z-10 pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M0 0H100V100H0Z M0 50a50 50 0 1 0 100 0a50 50 0 1 0 -100 0" fill="rgba(17,17,17,0.55)" fillRule="evenodd" />
-                <ellipse cx="50" cy="50" rx="49.7" ry="49.5" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-              </svg>
-            ) : (
-              <div className="absolute inset-4 sm:inset-8 border border-white/10 pointer-events-none rounded-md z-10" />
-            )}
+            <div className="absolute inset-4 sm:inset-8 border border-white/10 pointer-events-none rounded-md z-10" />
             <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
               <div className="w-8 h-8 sm:w-10 sm:h-10 relative">
                 <div className="absolute top-1/2 left-0 w-full h-[1px] bg-white/30" />
@@ -299,9 +290,9 @@ const Studio = () => {
             </div>
 
             {method === 'camera' && (
-              <video ref={videoRef} autoPlay playsInline onLoadedData={() => setCameraReady(true)} className="w-full h-full object-cover scale-x-[-1]" />
+              <video ref={videoRef} autoPlay playsInline onLoadedData={() => { setCameraReady(true); warmUpRecorder(getVideoType()); }} className="w-full h-full object-cover scale-x-[-1]" />
             )}
-            {cameraReady && <FilterLayers filter={filter} />}
+            {cameraReady && <FilteredVideo videoRef={videoRef} filter={filter} ratio={shape.ratio} />}
 
             {cameraError && (
               <div role="alert" className="absolute inset-0 z-20 bg-[#111] flex flex-col items-center justify-center gap-3 sm:gap-4 p-6 text-center">

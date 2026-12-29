@@ -1,10 +1,10 @@
 import { usePhotography } from '../context/PhotographyContext';
-import { FRAME_CONFIGS, getCaptionLayout, getCaptionText, getFrameImagePath, getPhotoShape } from '../utils/frameUtils';
+import { FRAME_CONFIGS, getCaptionLayout, getCaptionText, getFrameImagePath, getPhotoShape, resolveFrame } from '../utils/frameUtils';
 
 // Preview hasil: 'live' & 'photo' di dalam frame, 'gif' foto polos bergantian.
 // Ukuran diatur lewat className (tinggi atau lebar); rasionya mengikuti isi.
 const PrintPreview = ({ tab, gifIndex = 0, className = '' }) => {
-  const { photos, photoCount, frame, framePhotosMapping, liveClips, printNote, showDate } = usePhotography();
+  const { photos, photoCount, frame, framePhotosMapping, liveClips, printNote, showDate, takenAt } = usePhotography();
 
   if (tab === 'gif') {
     return (
@@ -14,8 +14,8 @@ const PrintPreview = ({ tab, gifIndex = 0, className = '' }) => {
     );
   }
 
-  const configs = FRAME_CONFIGS[frame] || FRAME_CONFIGS.frame3_1;
-  const caption = getCaptionText(printNote, showDate);
+  const configs = FRAME_CONFIGS[resolveFrame(frame)];
+  const caption = getCaptionText(printNote, showDate, takenAt);
   const layout = getCaptionLayout(frame, caption);
 
   return (

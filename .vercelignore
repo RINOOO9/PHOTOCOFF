@@ -1,0 +1,14 @@
+# File ini menggantikan .gitignore saat dikirim ke Vercel
+node_modules
+dist
+.git
+.env*
+*.log
+*.local
+scripts
+REFACTOR_SUMMARY.md
+
+# Gambar asli yang besar; web hanya memakai versi .webp
+public/*.png
+public/*.jpg
+public/*.jpeg

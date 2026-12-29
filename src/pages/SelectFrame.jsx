@@ -5,9 +5,18 @@ import { usePhotography } from '../context/PhotographyContext';
 import { getFrameImagePath, getPhotoShape } from '../utils/frameUtils';
 import { X, Check } from 'lucide-react';
 
+const DESIGNS = [
+  { id: 'denim', name: 'Denim', desc: 'Jeans with golden stitches' },
+  { id: 'gingham', name: 'Picnic Plaid', desc: 'Red and cream gingham' },
+  { id: 'stars', name: 'Star Patch', desc: 'Fabric stars on linen' },
+];
+
 const FRAMES = [
-  { id: 'frame3_1', name: 'Classic Strip', desc: 'Clean vertical strip layout.', slots: 3 },
-  { id: 'frame4_1', name: 'Grid Classic', desc: 'Four-photo grid layout.', slots: 4 },
+  ...DESIGNS.map(d => ({ ...d, id: `frame3_${d.id}`, slots: 3 })),
+  { id: 'frame3_1', name: 'Classic Strip', desc: 'Wonderland night sky', slots: 3 },
+  ...DESIGNS.map(d => ({ ...d, id: `frame4_${d.id}`, slots: 4 })),
+  ...DESIGNS.map(d => ({ id: `frame4_${d.id}_oval`, name: `${d.name} Oval`, desc: `${d.desc}, oval photos`, slots: 4 })),
+  { id: 'frame4_1', name: 'Grid Classic', desc: 'Wonderland, oval photos', slots: 4 },
 ];
 
 const SelectFrame = () => {
@@ -18,7 +27,7 @@ const SelectFrame = () => {
   const filteredFrames = FRAMES.filter(f => f.slots === photoCount);
   
   // Default selected frame dynamically chosen from filtered list
-  const defaultFrameId = filteredFrames.length > 0 ? filteredFrames[0].id : 'frame3_1';
+  const defaultFrameId = filteredFrames.length > 0 ? filteredFrames[0].id : 'frame3_denim';
   const [selectedFrame, setSelectedFrame] = useState(
     frame && filteredFrames.some(f => f.id === frame) ? frame : defaultFrameId
   );
@@ -51,14 +60,14 @@ const SelectFrame = () => {
   };
 
   return (
-    <div className="h-screen overflow-y-auto md:overflow-hidden bg-silk flex flex-col font-sans relative">
+    <div className="min-h-screen bg-silk flex flex-col font-sans relative">
       {/* Decorative background image */}
       <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0"
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0 bg-fixed"
         style={{ backgroundImage: "url('/bg_soft.webp')" }}
       />
 
-      <main className="relative z-10 flex-1 p-3 sm:p-4 md:p-6 max-w-[1100px] mx-auto w-full flex flex-col gap-4 sm:gap-6 min-h-0">
+      <main className="relative z-10 flex-1 p-3 sm:p-4 md:p-6 max-w-[1100px] mx-auto w-full flex flex-col gap-4 sm:gap-6">
         <div className="text-center space-y-1.5 sm:space-y-2 flex-shrink-0">
           <h1 className="text-2xl sm:text-3xl md:text-5xl font-display text-star">Select Your Frame</h1>
           <p className="text-wood/60 font-sans text-[10px] sm:text-[11px] md:text-[13px] max-w-xl mx-auto leading-relaxed">
@@ -66,14 +75,7 @@ const SelectFrame = () => {
           </p>
         </div>
 
-        {/* Mobile: scrollable single column, Desktop: grid */}
-        <div className={`grid gap-3 sm:gap-4 md:gap-6 flex-1 min-h-0 ${
-          filteredFrames.length === 1 
-            ? 'grid-cols-1 max-w-[420px] mx-auto w-full' 
-            : filteredFrames.length === 2
-            ? 'grid-cols-1 sm:grid-cols-2'
-            : 'grid-cols-2 sm:grid-cols-3'
-        }`}>
+        <div className="grid gap-3 sm:gap-4 grid-cols-2 md:grid-cols-4">
           {filteredFrames.map((frameData) => (
             <motion.div
               key={frameData.id}
@@ -83,7 +85,7 @@ const SelectFrame = () => {
             >
               {/* Frame Preview - Click to open modal */}
               <div 
-                className="flex-1 min-h-[120px] sm:min-h-0 w-full rounded-lg sm:rounded-xl overflow-hidden relative bg-[#F8F5F2] mb-3 sm:mb-4 group-hover:ring-2 ring-wood/20 transition-all"
+                className="aspect-[2/3] w-full rounded-lg sm:rounded-xl overflow-hidden relative bg-[#F8F5F2] mb-3 sm:mb-4 group-hover:ring-2 ring-wood/20 transition-all"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleFrameClick(frameData.id);
@@ -92,7 +94,7 @@ const SelectFrame = () => {
                 <img 
                   src={getFrameImagePath(frameData.id)} 
                   alt={frameData.name}
-                  className="absolute inset-0 w-full h-full object-contain p-2 sm:p-3"
+                  className="absolute inset-0 w-full h-full object-contain p-2"
                 />
                 <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                   <span className="bg-white/90 text-wood px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[9px] sm:text-[10px] font-bold tracking-widest uppercase shadow-sm">
@@ -101,23 +103,17 @@ const SelectFrame = () => {
                 </div>
               </div>
 
-              {/* Name, Description & Select Button */}
-              <div className="flex items-center justify-between mt-auto flex-shrink-0">
-                <div className="flex flex-col gap-0.5 min-w-0">
-                  <h3 className="text-base sm:text-xl md:text-2xl font-serif font-medium text-wood truncate">{frameData.name}</h3>
-                  <p className="text-[8px] sm:text-[9px] md:text-[11px] text-wood/50 font-sans tracking-wide hidden sm:block">{frameData.desc}</p>
-                </div>
-                
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSelect(frameData.id);
-                  }}
-                  className={`px-3 sm:px-5 md:px-6 py-2 sm:py-2.5 rounded-full text-[8px] sm:text-[9px] md:text-[10px] font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] transition-all flex-shrink-0 ml-2 sm:ml-4 border cursor-pointer ${selectedFrame === frameData.id ? 'bg-[#30150E] text-[#FDFBF9] border-[#30150E]' : 'bg-[#EFE6DC] text-[#30150E] border-transparent hover:bg-[#E5D7CA]'}`}
-                >
-                  {selectedFrame === frameData.id ? 'SELECTED' : 'SELECT →'}
-                </button>
-              </div>
+              <h3 className="text-lg sm:text-xl font-display text-wood leading-tight">{frameData.name}</h3>
+              <p className="text-sm text-wood/70 leading-snug mb-3">{frameData.desc}</p>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSelect(frameData.id);
+                }}
+                className={`mt-auto w-full h-11 rounded-full text-sm font-bold uppercase transition-colors cursor-pointer ${selectedFrame === frameData.id ? 'bg-star text-white hover:bg-[#7d0a20]' : 'bg-flax text-wood hover:bg-denim hover:text-white'}`}
+              >
+                {selectedFrame === frameData.id ? 'SELECTED' : 'SELECT'}
+              </button>
             </motion.div>
           ))}
         </div>

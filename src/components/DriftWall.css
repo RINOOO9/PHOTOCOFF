@@ -48,7 +48,7 @@
   display: block;
   border-radius: var(--dw-radius, 14px);
   overflow: hidden;
-  background: #8b6b54;
+  background: #f0a6b5;
   opacity: var(--dw-dim, 0.5);
   pointer-events: none;
 }

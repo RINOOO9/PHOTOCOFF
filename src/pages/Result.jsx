@@ -7,12 +7,15 @@ import {
   composeCanvas,
   composePlainCanvas,
   downloadDataUrl,
-  downloadBlobUrl,
+  downloadVideo,
   getCaptionText,
   getPhotoShape,
 } from '../utils/frameUtils';
 import PrintPreview from '../components/PrintPreview';
 import PhotoPrinter from '../components/PhotoPrinter';
+import RecapQr from '../components/RecapQr';
+import StoryButton from '../components/StoryButton';
+import { KEEP_DAYS, getShareOrigin, publishRecap } from '../utils/cloudRecap';
 
 const WhatsAppIcon = ({ className }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -60,6 +63,28 @@ const Result = () => {
     return () => clearInterval(timer);
   }, [activeTab, photoCount]);
 
+  // Unggah untuk QR. Ditunda sebentar supaya tidak mengunggah tiap huruf yang diketik.
+  const [recapLink, setRecapLink] = useState({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!photos?.length) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setRecapLink({ status: 'loading' });
+      try {
+        const path = await publishRecap({
+          photos, clips: liveClips, photoCount, frame,
+          mapping: framePhotosMapping, note: printNote, showDate,
+        });
+        if (!cancelled) setRecapLink({ status: 'ready', url: getShareOrigin() + path });
+      } catch (err) {
+        console.error('Recap upload error:', err);
+        if (!cancelled) setRecapLink({ status: 'error' });
+      }
+    }, 900);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [photos, liveClips, photoCount, frame, framePhotosMapping, printNote, showDate, attempt]);
+
   if (!photos || photos.length === 0) {
     return (
       <div className="min-h-screen bg-[#FDFBF9] flex items-center justify-center">
@@ -80,7 +105,7 @@ const Result = () => {
         for (let i = 0; i < liveClips.length; i++) {
           if (!liveClips[i]) continue;
           await new Promise(r => setTimeout(r, i * 600));
-          downloadBlobUrl(liveClips[i], `photocoff-live-${i + 1}-${Date.now()}.webm`);
+          await downloadVideo(liveClips[i], `photocoff-live-${i + 1}-${Date.now()}`);
         }
         return;
       }
@@ -122,26 +147,23 @@ const Result = () => {
     if (!whatsappNumber.trim()) return;
     let num = whatsappNumber.replace(/[^0-9]/g, '');
     if (num.startsWith('0')) num = '62' + num.substring(1);
-    const text = `Look at my photobooth from PhotoCoff! ${window.location.origin}/recap`;
+    const text = `Look at my photobooth from PhotoCoff! ${recapLink.url}`;
     window.open(`https://api.whatsapp.com/send?phone=${num}&text=${encodeURIComponent(text)}`, '_blank');
     setIsWhatsAppFormOpen(false); setIsShareModalOpen(false);
   };
 
   const shareInstagram = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/recap`);
+    navigator.clipboard.writeText(recapLink.url);
     setShowToast(true); setTimeout(() => setShowToast(false), 2500);
     window.open('https://www.instagram.com/', '_blank');
   };
 
   const copyLink = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/recap`);
+    navigator.clipboard.writeText(recapLink.url);
     setShowToast(true); setTimeout(() => setShowToast(false), 2500);
   };
 
   const handleStartOver = () => { resetAll(); navigate('/'); };
-
-  const recapUrl = `${window.location.origin}/recap`;
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&color=30150e&bgcolor=faf0e6&data=${encodeURIComponent(recapUrl)}`;
 
   return (
     <div className="min-h-screen bg-silk py-6 sm:py-8 px-4 flex flex-col items-center justify-center gap-5 sm:gap-6 font-sans relative overflow-y-auto">
@@ -233,13 +255,12 @@ const Result = () => {
               <QrCode className="w-5 h-5" strokeWidth={1.5} />
             </div>
             <h3 className="text-base sm:text-lg font-serif font-bold text-wood">Scan for Recap</h3>
-            <p className="text-[10px] sm:text-xs text-[#725A54] mt-1 mb-4 leading-relaxed font-sans max-w-[220px]">
-              Scan to view recap & save all outputs to your gallery!
+            <p className="text-sm text-[#725A54] mt-1 mb-3 leading-snug font-sans max-w-[250px]">
+              {recapLink.status === 'error'
+                ? 'The upload did not work. Check your internet connection.'
+                : `Anyone with this QR can see your photos. Deleted after ${KEEP_DAYS} days.`}
             </p>
-            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.98 }} onClick={() => navigate('/recap')} className="bg-white p-3 rounded-[20px] border border-wood/10 shadow-sm cursor-pointer relative group" title="Open Recap">
-              <img src={qrImageUrl} className="w-28 h-28 sm:w-32 sm:h-32 rounded-xl" alt="QR" />
-              <div className="absolute inset-0 bg-[#30150E]/0 group-hover:bg-[#30150E]/2 rounded-[20px] transition-colors" />
-            </motion.div>
+            <RecapQr url={recapLink.url} status={recapLink.status} onOpen={() => navigate('/recap')} onRetry={() => setAttempt(attempt + 1)} />
             <button onClick={() => navigate('/recap')} className="mt-3 flex items-center gap-1.5 text-[10px] sm:text-xs text-[#91545B] hover:text-[#7a4249] font-sans font-bold uppercase tracking-widest transition-colors cursor-pointer">
               Open Recap <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -256,6 +277,7 @@ const Result = () => {
                 SHARE
               </motion.button>
             </div>
+            <StoryButton />
             <button onClick={handleStartOver} className="flex items-center gap-2 text-wood/50 hover:text-wood transition-colors font-sans text-[8px] sm:text-[9px] uppercase tracking-[0.15em] font-bold cursor-pointer">
               <RotateCcw className="w-2.5 h-2.5 sm:w-3 sm:h-3" strokeWidth={2.5} /> START OVER
             </button>
@@ -295,15 +317,15 @@ const Result = () => {
                     <h3 className="text-xl sm:text-2xl font-serif font-bold text-wood">Share Your Portrait</h3>
                   </div>
                   <div className="flex flex-col gap-2.5 sm:gap-3.5 w-full">
-                    <button onClick={() => setIsWhatsAppFormOpen(true)} className="w-full flex items-center justify-between p-3 sm:p-4 bg-[#E8F8F0] hover:bg-[#D5F2E1] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-[#c3ecd4]">
+                    <button onClick={() => setIsWhatsAppFormOpen(true)} disabled={!recapLink.url} className="disabled:opacity-40 disabled:cursor-not-allowed w-full flex items-center justify-between p-3 sm:p-4 bg-[#E8F8F0] hover:bg-[#D5F2E1] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-[#c3ecd4]">
                       <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-md"><WhatsAppIcon className="w-4 h-4 sm:w-5 sm:h-5" /></div><div className="text-left"><div className="text-[11px] sm:text-[13px] font-bold text-wood font-sans">WhatsApp</div></div></div>
                       <ArrowRight className="w-3.5 h-3.5 text-wood/40 group-hover:translate-x-1 transition-transform" />
                     </button>
-                    <button onClick={shareInstagram} className="w-full flex items-center justify-between p-3 sm:p-4 bg-[#FFF0F3] hover:bg-[#FFE0E6] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-[#ffd2dc]">
+                    <button onClick={shareInstagram} disabled={!recapLink.url} className="disabled:opacity-40 disabled:cursor-not-allowed w-full flex items-center justify-between p-3 sm:p-4 bg-[#FFF0F3] hover:bg-[#FFE0E6] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-[#ffd2dc]">
                       <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-[#FD1D1D] via-[#F56040] to-[#E1306C] text-white flex items-center justify-center shadow-md"><InstagramIcon className="w-4 h-4 sm:w-5 sm:h-5" /></div><div className="text-left"><div className="text-[11px] sm:text-[13px] font-bold text-wood font-sans">Instagram</div></div></div>
                       <ArrowRight className="w-3.5 h-3.5 text-wood/40 group-hover:translate-x-1 transition-transform" />
                     </button>
-                    <button onClick={copyLink} className="w-full flex items-center justify-between p-3 sm:p-4 bg-[#FFF9F6] hover:bg-[#FCE6DF] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-wood/5">
+                    <button onClick={copyLink} disabled={!recapLink.url} className="disabled:opacity-40 disabled:cursor-not-allowed w-full flex items-center justify-between p-3 sm:p-4 bg-[#FFF9F6] hover:bg-[#FCE6DF] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-wood/5">
                       <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#30150E] text-white flex items-center justify-center shadow-md"><Link className="w-4 h-4" /></div><div className="text-left"><div className="text-[11px] sm:text-[13px] font-bold text-wood font-sans">Copy Link</div></div></div>
                       <ArrowRight className="w-3.5 h-3.5 text-wood/40 group-hover:translate-x-1 transition-transform" />
                     </button>

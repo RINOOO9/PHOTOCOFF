@@ -6,6 +6,7 @@ import Studio from './pages/Studio';
 import SelectFrame from './pages/SelectFrame';
 import Result from './pages/Result';
 import Recap from './pages/Recap';
+import SharedRecap from './pages/SharedRecap';
 import './App.css';
 
 function App() {
@@ -20,6 +21,7 @@ function App() {
             <Route path="/select-frame" element={<SelectFrame />} />
             <Route path="/result" element={<Result />} />
             <Route path="/recap" element={<Recap />} />
+            <Route path="/recap/:id/:version" element={<SharedRecap />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           
