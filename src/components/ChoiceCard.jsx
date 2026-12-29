@@ -96,17 +96,17 @@ const ChoiceCard = ({ tone, title, description, onClick, children }) => (
     transition={{ type: 'spring', stiffness: 300, damping: 22 }}
     className="group relative flex flex-col w-full text-left rounded-[22px] sm:rounded-[32px] border-[6px] sm:border-[10px] border-white bg-white shadow-[0_2px_0_rgba(48,21,14,0.12),0_18px_36px_rgba(48,21,14,0.22)] cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-denim"
   >
-    <span className={`relative flex justify-center h-[150px] sm:h-[200px] rounded-t-[16px] sm:rounded-t-[22px] ${TONES[tone]}`}>
+    <span className={`relative flex justify-center h-[clamp(112px,37vw,150px)] sm:h-[200px] short:h-[104px] rounded-t-[16px] sm:rounded-t-[22px] ${TONES[tone]}`}>
       <span className="stitched !absolute inset-0 rounded-[inherit] text-white" />
-      <span className="absolute left-0 right-0 -top-7 sm:-top-12 bottom-3 sm:bottom-5 flex justify-center">{children}</span>
+      <span className="absolute left-0 right-0 -top-7 sm:-top-12 short:-top-7 bottom-3 sm:bottom-5 short:bottom-3 flex justify-center">{children}</span>
     </span>
-    <span className="relative z-10 block h-6 sm:h-9 bg-plaid" />
-    <span className="flex flex-1 flex-col gap-1.5 sm:gap-2 p-3 sm:p-5">
-      <span className="flex items-center justify-between gap-2 font-display text-xl sm:text-3xl leading-none text-wood">
+    <span className="relative z-10 block h-6 sm:h-9 short:h-5 bg-plaid" />
+    <span className="flex flex-1 flex-col gap-1.5 sm:gap-2 p-3 sm:p-5 short:p-3">
+      <span className="flex items-center justify-between gap-2 font-display text-xl sm:text-3xl short:text-xl leading-none text-wood">
         {title}
         <ArrowRight className="hidden sm:block w-7 h-7 flex-shrink-0 text-star transition-transform group-hover:translate-x-1" strokeWidth={2.5} />
       </span>
-      <span className="text-[13px] sm:text-base leading-snug text-wood/75">{description}</span>
+      <span className="text-sm sm:text-base short:text-sm leading-snug text-wood/75">{description}</span>
     </span>
   </motion.button>
 );

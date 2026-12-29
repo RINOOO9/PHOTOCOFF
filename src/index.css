@@ -2,6 +2,9 @@
 
 @import "tailwindcss";
 
+/* HP yang dimiringkan: layarnya lebar tapi sangat pendek */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px));
+
 @theme {
   --color-blush: #530F0E;
   --color-cashmere: #F3A0AA;
@@ -27,8 +30,8 @@
 
 body {
   margin: 0;
-  min-width: 320px;
   min-height: 100vh;
+  min-height: 100dvh; /* tinggi yang benar-benar terlihat, tanpa bilah alamat HP */
 }
 
 /* Di layer base supaya class font-* tetap bisa menggantinya */
@@ -205,23 +208,62 @@ body {
   }
 }
 
-/* Studio: ukuran dihitung dari rasio foto supaya tidak pernah gepeng/terpotong */
+/* Studio: ukuran dihitung dari rasio foto supaya tidak pernah gepeng/terpotong.
+   Angka px di bawah = tinggi bagian lain di layar (filter, tombol, kartu Captured). */
+.studio {
+  display: grid;
+  grid-template: "view" auto "filter" auto "controls" auto "card" auto / minmax(0, 1fr);
+  align-content: space-evenly;
+  gap: 10px;
+}
+
+.studio-view { grid-area: view; }
+.studio-filter { grid-area: filter; }
+.studio-controls { grid-area: controls; }
+.studio-card { grid-area: card; }
+
 .viewfinder {
-  --max-h: 36vh;
+  --max-h: max(150px, calc(100dvh - 362px));
   width: min(100%, calc(var(--max-h) * var(--ratio)));
 }
 
+/* Di HP semua foto muat sebaris, jadi tidak perlu digeser */
 .captured-thumb {
-  height: 72px;
+  width: min(calc((100% - (var(--count) - 1) * 8px) / var(--count)), calc(76px * var(--ratio)));
 }
 
 @media (min-width: 768px) {
+  .studio {
+    grid-template: ". card" 1fr "view card" auto "filter card" auto "controls card" auto ". card" 1fr / minmax(0, 660px) min(33%, 340px);
+    align-content: stretch;
+    justify-content: space-between;
+    gap: 0 24px;
+  }
+
   .viewfinder {
-    --max-h: 66vh;
+    --max-h: min(66dvh, calc(100dvh - 250px));
   }
 
   .captured-thumb {
-    height: auto;
-    width: min(100%, calc((100vh - 270px) / var(--count) * var(--ratio)));
+    width: min(100%, calc((100dvh - 270px) / var(--count) * var(--ratio)));
+  }
+}
+
+/* HP dimiringkan: kamera di kiri, tombol dan hasil jepretan di kanan */
+@media (orientation: landscape) and (max-height: 500px) {
+  .studio {
+    grid-template: "view controls" auto "view card" 1fr "filter card" auto / minmax(300px, auto) minmax(190px, 1fr);
+    align-content: center;
+    gap: 8px 16px;
+  }
+
+  .viewfinder {
+    --max-h: calc(100dvh - 80px);
+    width: min(calc(100vw - 250px), calc(var(--max-h) * var(--ratio)));
+  }
+
+  .captured-thumb {
+    width: calc((100% - (var(--cols) - 1) * 8px) / var(--cols));
+    max-width: calc(64px * var(--ratio));
   }
 }

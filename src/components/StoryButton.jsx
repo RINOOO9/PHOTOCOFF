@@ -84,17 +84,17 @@ const StoryDialog = ({ onClose }) => {
   const isRecording = kind === 'video' && story.status === 'loading';
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 short:p-3">
       <div className="absolute inset-0 bg-wood/75" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="Your story" className="relative bg-white rounded-[28px] shadow-2xl p-5 w-full max-w-[380px] max-h-full overflow-y-auto flex flex-col items-center gap-4">
-        <div className="flex items-center justify-between w-full">
+      <div role="dialog" aria-modal="true" aria-label="Your story" className="relative bg-white rounded-[28px] shadow-2xl p-5 w-full max-w-[380px] max-h-full overflow-y-auto flex flex-col items-center gap-4 short:p-4 short:max-w-[520px] short:grid short:grid-cols-[auto_1fr] short:grid-rows-[auto_auto_1fr] short:gap-x-6 short:gap-y-3">
+        <div className="flex items-center justify-between w-full short:col-start-2">
           <h2 className="font-display text-2xl text-star">Your story</h2>
           <button type="button" onClick={onClose} autoFocus aria-label="Close" className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-wood/70 hover:bg-flax transition-colors cursor-pointer">
             <X className="w-6 h-6" />
           </button>
         </div>
         {hasVideo && (
-          <div className="flex w-full p-1 gap-1 rounded-full bg-flax/70" role="group" aria-label="Story type">
+          <div className="flex w-full p-1 gap-1 rounded-full bg-flax/70 short:col-start-2" role="group" aria-label="Story type">
             {[['photo', 'Photo'], ['video', 'Video']].map(([id, label]) => (
               <button
                 key={id}
@@ -108,7 +108,7 @@ const StoryDialog = ({ onClose }) => {
             ))}
           </div>
         )}
-        <div className="relative h-[min(56vh,540px)] max-w-full aspect-[9/16] rounded-[18px] overflow-hidden bg-flax flex items-center justify-center text-center">
+        <div className="relative h-[min(100dvh_-_290px,540px)] min-h-[220px] max-w-full short:h-[calc(100dvh_-_56px)] short:col-start-1 short:row-start-1 short:row-span-3 aspect-[9/16] rounded-[18px] overflow-hidden bg-flax flex items-center justify-center text-center">
           {videoWanted && stories.video.status === 'loading' && (
             <canvas ref={canvasRef} className={`absolute inset-0 w-full h-full ${kind === 'video' ? '' : 'invisible'}`} aria-hidden="true" />
           )}
@@ -119,14 +119,14 @@ const StoryDialog = ({ onClose }) => {
           {story.status === 'error' && <p role="alert" className="px-6 text-base text-wood">Your story could not be made. Close this and try again.</p>}
         </div>
         {isRecording ? (
-          <div className="w-full h-12 flex flex-col justify-center gap-2">
+          <div className="w-full h-12 flex flex-col justify-center gap-2 short:col-start-2 short:self-end">
             <p className="text-base font-semibold text-wood text-center leading-none">Recording your video...</p>
             <div className="h-2 rounded-full bg-flax overflow-hidden" role="progressbar" aria-label="Recording" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
               <div className="h-full bg-star rounded-full origin-left" style={{ transform: `scaleX(${progress})` }} />
             </div>
           </div>
         ) : (
-          <div className="flex gap-3 w-full">
+          <div className="flex gap-3 w-full short:col-start-2 short:self-end">
             <button type="button" onClick={save} disabled={story.status !== 'ready'} className={`${button} bg-star hover:bg-[#7d0a20]`}>
               <Download className="w-5 h-5" strokeWidth={2.25} />
               Save

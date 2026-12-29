@@ -25,7 +25,7 @@ const Landing = () => {
   const shuffledItems = useMemo(() => shuffleItems(BG_SOURCES, 20), []);
 
   return (
-    <div className="min-h-screen h-screen flex flex-col items-center justify-center p-6 text-center relative overflow-hidden bg-[#FBD3DB]">
+    <div className="h-dvh flex flex-col items-center justify-center p-6 text-center relative overflow-hidden bg-[#FBD3DB]">
       {/* Drift Wall animation background */}
       <div className="absolute inset-0 z-0" style={{ width: '100%', height: '100%' }}>
         <DriftWall
@@ -67,7 +67,7 @@ const Landing = () => {
           PhotoCoff
         </h1>
         <p
-          className="text-[10px] md:text-[12px] uppercase tracking-[0.22em] sm:tracking-[0.5em] text-wood font-sans font-semibold"
+          className="text-xs uppercase tracking-[0.14em] sm:tracking-[0.5em] text-balance text-wood font-sans font-semibold"
           style={{ textShadow: '0 0 12px rgba(255,240,243,0.95)' }}
         >
           Make a Beautiful Moments with us!
@@ -78,7 +78,7 @@ const Landing = () => {
             onClick={handleStart}
             whileHover={{ scale: 1.05, backgroundColor: "#FFF0F3" }}
             whileTap={{ scale: 0.98 }}
-            className="group relative inline-flex items-center justify-center gap-2 px-10 py-3.5 bg-white text-wood rounded-full font-sans text-[11px] md:text-sm font-bold tracking-widest transition-all shadow-xl shadow-star/25"
+            className="group relative inline-flex items-center justify-center gap-2 px-10 h-[52px] bg-white text-wood rounded-full font-sans text-sm font-bold tracking-widest transition-all shadow-xl shadow-star/25"
           >
             GET STARTED
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -87,7 +87,7 @@ const Landing = () => {
       </motion.div>
 
       {/* Bottom Logo/Icon */}
-      <div className="absolute bottom-10 flex flex-col items-center gap-4 opacity-40 z-10">
+      <div className="absolute bottom-10 short:hidden flex flex-col items-center gap-4 opacity-40 z-10">
         <div className="w-8 h-8 border border-star/60 rounded-full flex items-center justify-center p-1.5">
           <div className="w-full h-full border border-star/60 rounded-full relative">
             <div className="absolute inset-0 flex items-center justify-center">

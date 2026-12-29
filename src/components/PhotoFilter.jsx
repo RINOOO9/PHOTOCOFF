@@ -57,9 +57,9 @@ export const FilterPicker = ({ value, onChange }) => (
         type="button"
         onClick={() => onChange(id)}
         aria-pressed={value === id}
-        className={`inline-flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${value === id ? 'bg-denim text-white' : 'text-wood/75 hover:bg-flax/60'}`}
+        className={`inline-flex items-center gap-1.5 h-10 px-3 sm:px-3.5 short:px-3 rounded-full text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${value === id ? 'bg-denim text-white' : 'text-wood/75 hover:bg-flax/60'}`}
       >
-        <span className="hidden sm:block w-3.5 h-3.5 rounded-full border border-white/70" style={{ background: swatch }} />
+        <span className="hidden sm:block short:hidden w-3.5 h-3.5 rounded-full border border-white/70" style={{ background: swatch }} />
         {name}
       </button>
     ))}

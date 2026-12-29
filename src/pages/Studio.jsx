@@ -35,7 +35,7 @@ const Studio = () => {
     const requestId = ++cameraRequestRef.current;
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: shape.ratio > 1.5 ? 720 : 960 }, frameRate: { ideal: 30, max: 60 } }
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: shape.ratio > 1.5 ? 720 : 960 }, frameRate: { ideal: 30, max: 60 } }
       });
       // Halaman sudah ditinggalkan / ada permintaan yang lebih baru
       if (requestId !== cameraRequestRef.current) {
@@ -258,7 +258,7 @@ const Studio = () => {
   };
 
   return (
-    <div className="h-screen overflow-hidden w-screen bg-silk flex flex-col items-center py-2 sm:py-4 md:py-8 font-sans relative">
+    <div className="min-h-dvh md:h-dvh md:overflow-hidden bg-silk flex flex-col items-center py-2 sm:py-4 md:py-8 short:py-3 font-sans relative">
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0"
         style={{ backgroundImage: "url('/bg_soft.webp')" }}
@@ -275,96 +275,93 @@ const Studio = () => {
         )}
       </AnimatePresence>
 
-      <main className="relative z-10 flex flex-col md:flex-row items-center md:items-center justify-between w-full max-w-[1100px] px-3 sm:px-4 md:px-8 flex-1 min-h-0 gap-3 sm:gap-4 md:gap-6">
-        <div className="flex flex-col flex-1 min-w-0 w-full md:max-w-[660px] min-h-0 justify-center">
-          <div
-            style={{ aspectRatio: shape.ratio, '--ratio': shape.ratio }}
-            className="viewfinder relative isolate bg-[#111] rounded-[14px] sm:rounded-[20px] overflow-hidden shadow-2xl ring-1 ring-wood/10 mx-auto"
-          >
-            <div className="absolute inset-4 sm:inset-8 border border-white/10 pointer-events-none rounded-md z-10" />
-            <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 relative">
-                <div className="absolute top-1/2 left-0 w-full h-[1px] bg-white/30" />
-                <div className="absolute left-1/2 top-0 w-[1px] h-full bg-white/30" />
-              </div>
+      <main className="studio relative z-10 w-full max-w-[1100px] px-3 sm:px-4 md:px-8 short:px-4 flex-1 min-h-0">
+        <div
+          style={{ aspectRatio: shape.ratio, '--ratio': shape.ratio }}
+          className="studio-view viewfinder relative isolate bg-[#111] rounded-[14px] sm:rounded-[20px] overflow-hidden shadow-2xl ring-1 ring-wood/10 mx-auto"
+        >
+          <div className="absolute inset-4 sm:inset-8 border border-white/10 pointer-events-none rounded-md z-10" />
+          <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 relative">
+              <div className="absolute top-1/2 left-0 w-full h-[1px] bg-white/30" />
+              <div className="absolute left-1/2 top-0 w-[1px] h-full bg-white/30" />
             </div>
-
-            {method === 'camera' && (
-              <video ref={videoRef} autoPlay playsInline onLoadedData={() => { setCameraReady(true); warmUpRecorder(getVideoType()); }} className="w-full h-full object-cover scale-x-[-1]" />
-            )}
-            {cameraReady && <FilteredVideo videoRef={videoRef} filter={filter} ratio={shape.ratio} />}
-
-            {cameraError && (
-              <div role="alert" className="absolute inset-0 z-20 bg-[#111] flex flex-col items-center justify-center gap-3 sm:gap-4 p-6 text-center">
-                <CameraOff className="w-7 h-7 sm:w-9 sm:h-9 text-white/70" strokeWidth={1.5} />
-                <p className="text-xs sm:text-sm text-white/80 font-sans leading-relaxed max-w-xs">{cameraError}</p>
-                <button
-                  onClick={retryCamera}
-                  className="px-5 py-2 sm:py-2.5 bg-white text-wood rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] font-sans cursor-pointer hover:bg-cashmere transition-colors"
-                >
-                  Try Again
-                </button>
-              </div>
-            )}
           </div>
 
-          <div className="flex flex-col items-center mt-3 sm:mt-6 relative w-full">
-            <div className="h-11 flex items-center justify-center mb-2">
-              <AnimatePresence mode="wait">
-                {countdown === null ? (
-                  !isComplete && <FilterPicker value={filter} onChange={setFilter} />
-                ) : (
-                  <motion.div
-                    key={countdown}
-                    initial={{ scale: 0.8, opacity: 0, y: 10 }}
-                    animate={{ scale: 1, opacity: 1, y: 0 }}
-                    exit={{ scale: 1.1, opacity: 0, y: -10 }}
-                    transition={{ duration: 0.3, ease: "easeOut" }}
-                    className="bg-[#530F0E] text-[#FDFBF9] px-4 sm:px-5 py-1 sm:py-1.5 rounded-full text-sm font-bold uppercase font-sans flex items-center gap-2 sm:gap-2.5 shadow-lg border border-[#FDFBF9]/10"
-                  >
-                    <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 animate-ping" />
-                    POSE IN {countdown}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+          {method === 'camera' && (
+            <video ref={videoRef} autoPlay playsInline onLoadedData={() => { setCameraReady(true); warmUpRecorder(getVideoType()); }} className="w-full h-full object-cover scale-x-[-1]" />
+          )}
+          {cameraReady && <FilteredVideo videoRef={videoRef} filter={filter} ratio={shape.ratio} />}
 
-            <div className="flex items-center relative w-full h-[60px] sm:h-[80px]">
+          {cameraError && (
+            <div role="alert" className="absolute inset-0 z-20 bg-[#111] flex flex-col items-center justify-center gap-2.5 sm:gap-4 p-4 sm:p-6 text-center">
+              <CameraOff className="w-7 h-7 sm:w-9 sm:h-9 text-white/70" strokeWidth={1.5} />
+              <p className="text-sm text-white/85 font-sans leading-relaxed max-w-xs">{cameraError}</p>
               <button
-                onClick={retakeLast}
-                disabled={photos.length === 0 || countdown !== null}
-                className={`absolute left-0 inline-flex items-center gap-2 h-11 sm:h-12 px-4 sm:px-6 rounded-full border-2 border-star text-sm sm:text-base font-bold transition-colors ${
-                  isComplete ? 'bg-star text-white hover:bg-[#7d0a20]' : 'bg-white text-star hover:bg-star hover:text-white'
-                } disabled:border-wood/20 disabled:bg-white/60 disabled:text-wood/35 disabled:cursor-not-allowed cursor-pointer`}
+                onClick={retryCamera}
+                className="px-6 h-11 bg-white text-wood rounded-full text-base font-bold font-sans cursor-pointer hover:bg-cashmere transition-colors"
               >
-                <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
-                Retake
+                Try again
               </button>
-
-              <motion.button
-                whileHover={{ scale: shutterDisabled ? 1 : 1.05 }}
-                whileTap={{ scale: shutterDisabled ? 1 : 0.9 }}
-                onClick={startCountdown}
-                disabled={shutterDisabled}
-                className="mx-auto w-[56px] h-[56px] sm:w-[80px] sm:h-[80px] rounded-full flex items-center justify-center bg-[#30150E] shadow-[0_15px_30px_rgba(48,21,14,0.2)] z-10 disabled:opacity-50 cursor-pointer"
-              >
-                <Aperture className={`w-7 h-7 sm:w-10 sm:h-10 text-white stroke-[1.5] ${countdown !== null ? 'animate-spin' : ''}`} />
-              </motion.button>
             </div>
-          </div>
+          )}
         </div>
 
-        <div className="w-full md:w-[33%] md:max-w-[340px] bg-white rounded-[16px] sm:rounded-[24px] p-3 sm:p-6 flex flex-col shadow-[0_20px_50px_rgba(48,21,14,0.03)] border border-wood/5 md:h-full min-h-0 max-h-[30vh] md:max-h-none">
-          <div className="flex items-center justify-between pb-2 sm:pb-4 border-b border-wood/10 mb-2 sm:mb-4 flex-shrink-0">
-            <h2 className="text-[10px] sm:text-[11px] font-bold text-wood uppercase tracking-[0.2em] font-sans">CAPTURED</h2>
-            <span className="text-[11px] sm:text-[13px] italic font-serif text-wood/70">{photos.length} of {photoCount}</span>
+        <div className="studio-filter h-12 md:mt-6 md:mb-2 short:m-0 flex items-center justify-center">
+          <AnimatePresence mode="wait">
+            {countdown === null ? (
+              !isComplete && <FilterPicker value={filter} onChange={setFilter} />
+            ) : (
+              <motion.div
+                key={countdown}
+                initial={{ scale: 0.8, opacity: 0, y: 10 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 1.1, opacity: 0, y: -10 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                className="bg-[#530F0E] text-[#FDFBF9] px-4 sm:px-5 py-1 sm:py-1.5 rounded-full text-sm font-bold uppercase font-sans flex items-center gap-2 sm:gap-2.5 shadow-lg border border-[#FDFBF9]/10"
+              >
+                <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 animate-ping" />
+                POSE IN {countdown}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div className="studio-controls flex items-center relative w-full h-[64px] sm:h-[80px] short:h-[56px] short:gap-3">
+          <button
+            onClick={retakeLast}
+            disabled={photos.length === 0 || countdown !== null}
+            className={`absolute left-0 short:static inline-flex items-center gap-2 h-11 sm:h-12 px-4 sm:px-6 short:px-4 rounded-full border-2 border-star text-base max-[359px]:text-sm font-bold transition-colors ${
+              isComplete ? 'bg-star text-white hover:bg-[#7d0a20]' : 'bg-white text-star hover:bg-star hover:text-white'
+            } disabled:border-wood/20 disabled:bg-white/60 disabled:text-wood/35 disabled:cursor-not-allowed cursor-pointer`}
+          >
+            <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
+            Retake
+          </button>
+
+          <motion.button
+            whileHover={{ scale: shutterDisabled ? 1 : 1.05 }}
+            whileTap={{ scale: shutterDisabled ? 1 : 0.9 }}
+            onClick={startCountdown}
+            disabled={shutterDisabled}
+            aria-label="Take photo"
+            className="mx-auto w-[64px] h-[64px] sm:w-[80px] sm:h-[80px] short:w-[56px] short:h-[56px] rounded-full flex items-center justify-center bg-[#30150E] shadow-[0_15px_30px_rgba(48,21,14,0.2)] z-10 disabled:opacity-50 cursor-pointer"
+          >
+            <Aperture className={`w-8 h-8 sm:w-10 sm:h-10 short:w-7 short:h-7 text-white stroke-[1.5] ${countdown !== null ? 'animate-spin' : ''}`} />
+          </motion.button>
+        </div>
+
+        <div className="studio-card w-full bg-white rounded-[16px] sm:rounded-[24px] p-3 sm:p-6 short:p-3 short:rounded-[18px] flex flex-col shadow-[0_20px_50px_rgba(48,21,14,0.03)] border border-wood/5 min-h-0">
+          <div className="flex items-center justify-between pb-2 sm:pb-4 short:pb-1.5 border-b border-wood/10 mb-2.5 sm:mb-4 short:mb-2 flex-shrink-0">
+            <h2 className="text-sm font-bold text-wood font-sans">Captured</h2>
+            <span className="text-sm font-semibold text-wood/70">{photos.length} of {photoCount}</span>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-auto flex gap-2 pb-1 md:pb-0 md:flex-col md:items-center md:justify-between">
+          <div className="flex-1 min-h-0 flex justify-center gap-2 md:overflow-auto md:flex-col md:items-center md:justify-between short:flex-row short:flex-wrap short:content-center short:justify-center short:overflow-visible">
             {[...Array(photoCount)].map((_, i) => (
               <div
                 key={i}
-                style={{ aspectRatio: shape.ratio, '--ratio': shape.ratio, '--count': photoCount }}
+                style={{ aspectRatio: shape.ratio, '--ratio': shape.ratio, '--count': photoCount, '--cols': photoCount === 4 ? 2 : 3 }}
                 className={`captured-thumb flex-shrink-0 rounded-[10px] md:rounded-[14px] relative overflow-hidden flex items-center justify-center ${photos[i] ? 'ring-1 ring-wood/15' : 'bg-[#FFF9F6] border-2 border-dashed border-wood/20'}`}
               >
                 {photos[i] ? (
@@ -391,10 +388,10 @@ const Studio = () => {
           <motion.button
             disabled={!isComplete}
             onClick={handleNext}
-            className={`mt-3 sm:mt-6 w-full h-12 rounded-full flex items-center justify-center gap-2 font-sans text-sm font-bold uppercase transition-colors flex-shrink-0 cursor-pointer ${isComplete ? 'stitched bg-star text-white hover:bg-[#7d0a20]' : 'bg-wood/5 text-wood/30 cursor-not-allowed'}`}
+            className={`mt-3 sm:mt-6 short:mt-2.5 w-full h-12 short:h-11 rounded-full flex items-center justify-center gap-2 font-sans text-sm font-bold uppercase transition-colors flex-shrink-0 cursor-pointer ${isComplete ? 'stitched bg-star text-white hover:bg-[#7d0a20]' : 'bg-wood/5 text-wood/30 cursor-not-allowed'}`}
           >
             NEXT STEP
-            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-1" />
+            <ArrowRight className="w-4 h-4 ml-1" />
           </motion.button>
         </div>
       </main>

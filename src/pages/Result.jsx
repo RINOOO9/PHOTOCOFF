@@ -92,8 +92,8 @@ const Result = () => {
 
   if (!photos || photos.length === 0) {
     return (
-      <div className="min-h-screen bg-[#FDFBF9] flex items-center justify-center">
-        <button onClick={() => navigate('/')} className="text-wood hover:text-wood/60 transition-colors font-sans text-xs uppercase tracking-widest cursor-pointer">
+      <div className="min-h-dvh px-5 bg-[#FDFBF9] flex items-center justify-center">
+        <button onClick={() => navigate('/')} className="text-wood hover:text-wood/60 transition-colors font-sans text-base font-semibold underline underline-offset-4 min-h-11 cursor-pointer">
           No photos found. Go back to start.
         </button>
       </div>
@@ -171,16 +171,16 @@ const Result = () => {
   const handleStartOver = () => { resetAll(); navigate('/'); };
 
   return (
-    <div className="min-h-screen bg-silk py-6 sm:py-8 px-4 flex flex-col items-center justify-center gap-5 sm:gap-6 font-sans relative overflow-y-auto">
+    <div className="min-h-dvh bg-silk py-6 sm:py-8 px-4 flex flex-col items-center justify-center gap-5 sm:gap-6 font-sans relative overflow-y-auto">
       <div className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0" style={{ backgroundImage: "url('/bg_soft.webp')" }} />
 
       <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="text-center space-y-1.5 flex-shrink-0 relative z-10">
-        <h1 className="text-3xl sm:text-5xl md:text-6xl font-display text-star">There u go!</h1>
+        <h1 className="text-4xl sm:text-5xl md:text-6xl short:text-4xl font-display text-star">There u go!</h1>
         <div className="h-[1px] w-10 sm:w-12 bg-wood/20 mx-auto" />
       </motion.div>
 
       {/* Main Content */}
-      <div className="flex-1 w-full max-w-[950px] flex flex-col md:flex-row items-center justify-center gap-6 md:gap-20 px-2 relative z-10">
+      <div className="flex-1 w-full max-w-[950px] flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12 lg:gap-20 px-2 relative z-10">
         {/* Left: Frame Preview + Tabs */}
         <div className="flex-shrink-0 flex flex-col items-center gap-5">
           <PhotoPrinter printKey={activeTab}>
@@ -188,7 +188,7 @@ const Result = () => {
             <PrintPreview
               tab={activeTab}
               gifIndex={gifIndex}
-              className={`rounded-sm ${isGifTab ? 'w-[min(76vw,400px)]' : 'h-[44vh] sm:h-[50vh] md:h-[52vh] max-h-[620px]'}`}
+              className={`rounded-sm ${isGifTab ? 'w-[min(76vw,400px)] md:w-[min(400px,100vw_-_508px)]' : 'h-[46svh] sm:h-[50svh] md:h-[min(52svh,150vw_-_762px)] min-h-[290px] max-h-[620px]'}`}
             />
           </div>
           </PhotoPrinter>
@@ -204,11 +204,11 @@ const Result = () => {
                   key={tab.id}
                   onClick={() => !disabled && setActiveTab(tab.id)}
                   disabled={disabled}
-                  className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.1em] transition-all cursor-pointer ${
-                    isActive ? 'bg-[#30150E] text-white shadow-md' : disabled ? 'text-wood/25 cursor-not-allowed' : 'text-wood/60 hover:text-wood hover:bg-white/50'
+                  className={`flex items-center gap-1.5 h-11 px-3 sm:px-4 rounded-full text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    isActive ? 'bg-[#30150E] text-white shadow-md' : disabled ? 'text-wood/35 cursor-not-allowed' : 'text-wood/70 hover:text-wood hover:bg-white/50'
                   }`}
                 >
-                  <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  <Icon className="w-4 h-4" />
                   {tab.label}
                 </button>
               );
@@ -242,16 +242,16 @@ const Result = () => {
                 maxLength={24}
                 placeholder="Write on your print"
                 aria-label="Write on your print"
-                className="flex-1 min-w-0 h-11 px-5 rounded-full bg-white border-2 border-wood/15 focus:border-denim outline-none text-base text-wood placeholder:text-wood/55"
+                className="flex-1 min-w-0 h-12 px-5 max-[359px]:px-4 rounded-full bg-white border-2 border-wood/15 focus:border-denim outline-none text-base text-wood placeholder:text-wood/55"
               />
               <button
                 type="button"
                 onClick={() => setShowDate(!showDate)}
                 aria-pressed={showDate}
-                className={`inline-flex items-center gap-1.5 h-11 px-4 rounded-full border-2 text-base font-semibold transition-colors cursor-pointer ${showDate ? 'bg-denim border-denim text-white' : 'bg-white border-wood/15 text-wood/75'}`}
+                className={`inline-flex items-center gap-1.5 h-12 px-4 rounded-full border-2 text-base font-semibold transition-colors cursor-pointer ${showDate ? 'bg-denim border-denim text-white' : 'bg-white border-wood/15 text-wood/75'}`}
               >
                 <CalendarDays className="w-4 h-4" strokeWidth={2.25} />
-                Date
+                <span className="max-[359px]:sr-only">Date</span>
               </button>
             </div>
           )}
@@ -270,25 +270,25 @@ const Result = () => {
             <p className="h-5 mt-2 text-sm font-semibold text-star" role="status">
               {recapLink.isUploading && 'Sending photos, keep this page open'}
             </p>
-            <button onClick={() => navigate('/recap')} className="mt-1 flex items-center gap-1.5 text-[10px] sm:text-xs text-[#91545B] hover:text-[#7a4249] font-sans font-bold uppercase tracking-widest transition-colors cursor-pointer">
-              Open Recap <ArrowRight className="w-3.5 h-3.5" />
+            <button onClick={() => navigate('/recap')} className="h-11 px-4 -mb-2 flex items-center gap-1.5 text-base text-[#7a4249] hover:text-star font-sans font-bold transition-colors cursor-pointer">
+              Open Recap <ArrowRight className="w-4 h-4" />
             </button>
           </motion.div>
 
           <div className="flex flex-col items-center gap-3">
             <div className="flex gap-2 sm:gap-3 w-full">
               <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleDownload} className="stitched flex-1 h-12 flex items-center justify-center gap-2 bg-star hover:bg-[#7d0a20] text-white rounded-full font-sans text-sm font-bold uppercase transition-colors cursor-pointer">
-                <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <Download className="w-4 h-4" strokeWidth={2.25} />
                 DOWNLOAD
               </motion.button>
               <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleShare} className="stitched flex-1 h-12 flex items-center justify-center gap-2 bg-denim hover:bg-[#1d2547] text-white rounded-full font-sans text-sm font-bold uppercase transition-colors cursor-pointer">
-                <Share2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <Share2 className="w-4 h-4" strokeWidth={2.25} />
                 SHARE
               </motion.button>
             </div>
             <StoryButton />
-            <button onClick={handleStartOver} className="flex items-center gap-2 text-wood/50 hover:text-wood transition-colors font-sans text-[8px] sm:text-[9px] uppercase tracking-[0.15em] font-bold cursor-pointer">
-              <RotateCcw className="w-2.5 h-2.5 sm:w-3 sm:h-3" strokeWidth={2.5} /> START OVER
+            <button onClick={handleStartOver} className="h-11 px-4 flex items-center gap-2 text-wood/70 hover:text-wood transition-colors font-sans text-base font-semibold cursor-pointer">
+              <RotateCcw className="w-4 h-4" strokeWidth={2.25} /> Start over
             </button>
           </div>
         </div>
@@ -299,43 +299,43 @@ const Result = () => {
         {isShareModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { setIsShareModalOpen(false); setIsWhatsAppFormOpen(false); }} className="absolute inset-0 bg-wood/75 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-[#FDFBF9] w-full max-w-md rounded-[20px] sm:rounded-[28px] shadow-2xl p-5 sm:p-6 md:p-8 flex flex-col items-center border border-wood/5 z-10">
-              <button onClick={() => { setIsShareModalOpen(false); setIsWhatsAppFormOpen(false); }} className="absolute top-4 right-4 sm:top-6 sm:right-6 text-wood/40 hover:text-wood transition-colors cursor-pointer">
-                <X className="w-5 h-5" />
+            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-[#FDFBF9] w-full max-w-md rounded-[20px] sm:rounded-[28px] shadow-2xl p-5 sm:p-6 md:p-8 short:p-4 max-h-full overflow-y-auto flex flex-col items-center border border-wood/5 z-10">
+              <button onClick={() => { setIsShareModalOpen(false); setIsWhatsAppFormOpen(false); }} aria-label="Close" className="absolute top-2 right-2 sm:top-4 sm:right-4 short:top-2 short:right-2 z-10 w-11 h-11 rounded-full flex items-center justify-center text-wood/60 hover:text-wood transition-colors cursor-pointer">
+                <X className="w-6 h-6" />
               </button>
 
               {isWhatsAppFormOpen ? (
                 <div className="w-full flex flex-col items-center space-y-4">
                   <div className="text-center w-full mb-2">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#E8F8F0] flex items-center justify-center mx-auto mb-3 text-[#25D366] shadow-sm"><WhatsAppIcon className="w-5 h-5 sm:w-6 sm:h-6" /></div>
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#E8F8F0] short:hidden flex items-center justify-center mx-auto mb-3 text-[#25D366] shadow-sm"><WhatsAppIcon className="w-5 h-5 sm:w-6 sm:h-6" /></div>
                     <h3 className="text-lg sm:text-xl font-serif font-bold text-wood">Send to WhatsApp</h3>
-                    <p className="text-[10px] sm:text-xs text-wood/65 mt-1 font-sans leading-relaxed">Enter phone number to send recap link.</p>
+                    <p className="text-sm text-wood/75 mt-1 font-sans leading-relaxed">Enter phone number to send recap link.</p>
                   </div>
                   <div className="w-full space-y-3">
-                    <input type="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} placeholder="e.g. 08123456789" className="w-full px-4 py-3 bg-[#FFF9F6] border border-wood/10 rounded-xl font-sans text-xs sm:text-sm text-wood focus:outline-none focus:ring-2 focus:ring-[#91545B]/20 focus:border-[#91545B] transition-all" autoFocus />
+                    <input type="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} placeholder="e.g. 08123456789" aria-label="Phone number" className="w-full px-4 h-12 bg-[#FFF9F6] border border-wood/10 rounded-xl font-sans text-base text-wood focus:outline-none focus:ring-2 focus:ring-[#91545B]/20 focus:border-[#91545B] transition-all" autoFocus />
                     <div className="flex gap-2.5 pt-2">
-                      <button onClick={() => setIsWhatsAppFormOpen(false)} className="flex-1 py-2.5 border border-wood/10 hover:bg-wood/5 rounded-xl font-sans text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-wood/60 cursor-pointer">Back</button>
-                      <button onClick={sendWhatsAppDirect} className="flex-1 py-2.5 bg-[#25D366] hover:bg-[#20ba59] text-white rounded-xl font-sans text-[10px] sm:text-[11px] font-bold uppercase tracking-widest shadow-md cursor-pointer">Send</button>
+                      <button onClick={() => setIsWhatsAppFormOpen(false)} className="flex-1 h-12 border border-wood/20 hover:bg-wood/5 rounded-xl font-sans text-base font-bold text-wood/80 cursor-pointer">Back</button>
+                      <button onClick={sendWhatsAppDirect} className="flex-1 h-12 bg-[#25D366] hover:bg-[#20ba59] text-white rounded-xl font-sans text-base font-bold shadow-md cursor-pointer">Send</button>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="w-full flex flex-col items-center">
                   <div className="text-center w-full mb-4 sm:mb-6">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#FCE6DF] flex items-center justify-center mx-auto mb-3 sm:mb-4 animate-bounce"><Share2 className="w-4 h-4 sm:w-5 sm:h-5 text-[#91545B]" /></div>
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#FCE6DF] short:hidden flex items-center justify-center mx-auto mb-3 sm:mb-4 animate-bounce"><Share2 className="w-4 h-4 sm:w-5 sm:h-5 text-[#91545B]" /></div>
                     <h3 className="text-xl sm:text-2xl font-serif font-bold text-wood">Share Your Portrait</h3>
                   </div>
                   <div className="flex flex-col gap-2.5 sm:gap-3.5 w-full">
                     <button onClick={() => setIsWhatsAppFormOpen(true)} disabled={!recapLink.url} className="disabled:opacity-40 disabled:cursor-not-allowed w-full flex items-center justify-between p-3 sm:p-4 bg-[#E8F8F0] hover:bg-[#D5F2E1] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-[#c3ecd4]">
-                      <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-md"><WhatsAppIcon className="w-4 h-4 sm:w-5 sm:h-5" /></div><div className="text-left"><div className="text-[11px] sm:text-[13px] font-bold text-wood font-sans">WhatsApp</div></div></div>
+                      <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-md"><WhatsAppIcon className="w-4 h-4 sm:w-5 sm:h-5" /></div><div className="text-left"><div className="text-base font-bold text-wood font-sans">WhatsApp</div></div></div>
                       <ArrowRight className="w-3.5 h-3.5 text-wood/40 group-hover:translate-x-1 transition-transform" />
                     </button>
                     <button onClick={shareInstagram} disabled={!recapLink.url} className="disabled:opacity-40 disabled:cursor-not-allowed w-full flex items-center justify-between p-3 sm:p-4 bg-[#FFF0F3] hover:bg-[#FFE0E6] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-[#ffd2dc]">
-                      <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-[#FD1D1D] via-[#F56040] to-[#E1306C] text-white flex items-center justify-center shadow-md"><InstagramIcon className="w-4 h-4 sm:w-5 sm:h-5" /></div><div className="text-left"><div className="text-[11px] sm:text-[13px] font-bold text-wood font-sans">Instagram</div></div></div>
+                      <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-[#FD1D1D] via-[#F56040] to-[#E1306C] text-white flex items-center justify-center shadow-md"><InstagramIcon className="w-4 h-4 sm:w-5 sm:h-5" /></div><div className="text-left"><div className="text-base font-bold text-wood font-sans">Instagram</div></div></div>
                       <ArrowRight className="w-3.5 h-3.5 text-wood/40 group-hover:translate-x-1 transition-transform" />
                     </button>
                     <button onClick={copyLink} disabled={!recapLink.url} className="disabled:opacity-40 disabled:cursor-not-allowed w-full flex items-center justify-between p-3 sm:p-4 bg-[#FFF9F6] hover:bg-[#FCE6DF] rounded-[14px] sm:rounded-[18px] group cursor-pointer border border-wood/5">
-                      <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#30150E] text-white flex items-center justify-center shadow-md"><Link className="w-4 h-4" /></div><div className="text-left"><div className="text-[11px] sm:text-[13px] font-bold text-wood font-sans">Copy Link</div></div></div>
+                      <div className="flex items-center gap-2.5 sm:gap-3.5"><div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#30150E] text-white flex items-center justify-center shadow-md"><Link className="w-4 h-4" /></div><div className="text-left"><div className="text-base font-bold text-wood font-sans">Copy Link</div></div></div>
                       <ArrowRight className="w-3.5 h-3.5 text-wood/40 group-hover:translate-x-1 transition-transform" />
                     </button>
                   </div>
@@ -349,8 +349,8 @@ const Result = () => {
       {/* Toast */}
       <AnimatePresence>
         {showToast && (
-          <motion.div initial={{ opacity: 0, y: 50, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.9 }} className="fixed bottom-6 sm:bottom-8 z-[60] bg-[#30150E] text-white px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-[10px] sm:text-xs font-bold tracking-widest uppercase shadow-xl flex items-center gap-2 border border-white/10">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> Link Copied!
+          <motion.div initial={{ opacity: 0, y: 50, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.9 }} className="fixed bottom-6 sm:bottom-8 z-[60] bg-[#30150E] text-white px-5 py-3 rounded-full text-base font-semibold whitespace-nowrap shadow-xl flex items-center gap-2 border border-white/10">
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> Link copied
           </motion.div>
         )}
       </AnimatePresence>

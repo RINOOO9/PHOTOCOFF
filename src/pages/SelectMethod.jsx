@@ -16,9 +16,9 @@ const stepMotion = {
 };
 
 const StepHeading = ({ title, children }) => (
-  <div className="space-y-2 text-center">
-    <h1 className="font-display text-[34px] sm:text-5xl leading-[1.05] text-star">{title}</h1>
-    <p className="text-wood/80 text-base sm:text-lg max-w-[34ch] sm:max-w-none mx-auto">{children}</p>
+  <div className="space-y-2 text-center short:pt-14">
+    <h1 className="font-display text-[34px] sm:text-5xl short:text-3xl leading-[1.05] text-star">{title}</h1>
+    <p className="text-wood/80 text-base sm:text-lg short:text-base max-w-[34ch] sm:max-w-none mx-auto text-balance">{children}</p>
   </div>
 );
 
@@ -26,14 +26,17 @@ const BackButton = ({ onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className="group inline-flex items-center gap-2 h-12 px-5 rounded-full bg-white border-2 border-wood/15 text-wood text-base font-semibold hover:border-wood/50 transition-colors cursor-pointer"
+    className="group inline-flex items-center gap-2 h-12 px-5 max-[379px]:px-4 rounded-full bg-white border-2 border-wood/15 text-wood text-base font-semibold hover:border-wood/50 transition-colors cursor-pointer"
   >
     <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" strokeWidth={2.5} />
     Back
   </button>
 );
 
-const CHOICES = 'grid grid-cols-2 gap-3 sm:gap-10 w-full max-w-[720px] pt-7 sm:pt-12';
+const CHOICES = 'grid grid-cols-2 gap-3 sm:gap-10 w-full max-w-[720px] pt-7 sm:pt-12 short:pt-9 short:gap-4 short:col-start-2 short:row-span-2';
+
+// HP dimiringkan: judul dan tombol Back di kiri, pilihan di kanan
+const STEP = 'relative w-full max-w-5xl flex flex-col items-center gap-5 sm:gap-6 short:grid short:grid-cols-[minmax(0,230px)_minmax(0,1fr)] short:gap-x-6 short:gap-y-4 short:justify-items-center';
 
 const SelectMethod = () => {
   const navigate = useNavigate();
@@ -103,10 +106,10 @@ const SelectMethod = () => {
   };
 
   return (
-    <div className="bg-fabric min-h-screen flex flex-col items-center justify-center px-4 py-24 sm:py-10 relative overflow-hidden">
+    <div className="bg-fabric min-h-dvh flex flex-col items-center justify-center px-4 pt-[max(43vw,24dvh)] pb-6 sm:py-10 short:pt-4 short:pb-4 relative overflow-hidden">
       <AnimatePresence mode="wait">
         {step === 1 ? (
-          <motion.div key="step1" {...stepMotion} className="relative w-full max-w-5xl flex flex-col items-center gap-5 sm:gap-6">
+          <motion.div key="step1" {...stepMotion} className={STEP}>
             <StepHeading title="Pick a way to start">Take new photos here, or use ones you already have.</StepHeading>
             <div className={CHOICES}>
               <ChoiceCard tone="star" title="Take photos" description="Use the camera. You get 3 seconds to pose for each shot." onClick={handleTakePhoto}>
@@ -118,7 +121,7 @@ const SelectMethod = () => {
             </div>
           </motion.div>
         ) : step === 2 ? (
-          <motion.div key="step2" {...stepMotion} className="relative w-full max-w-5xl flex flex-col items-center gap-5 sm:gap-6">
+          <motion.div key="step2" {...stepMotion} className={STEP}>
             <StepHeading title="How many photos?">Each photo is printed twice, so you can share a strip.</StepHeading>
             <div className={CHOICES}>
               <ChoiceCard tone="star" title="3 photos" description="Three big photos on each strip." onClick={() => handleSelectCount(3)}>
@@ -136,7 +139,7 @@ const SelectMethod = () => {
               {uploadedFiles.length} of {uploadPhotoCount} added. They are cropped to fit the frame.
             </StepHeading>
 
-            <div className={`grid gap-3 sm:gap-4 w-full ${uploadPhotoCount === 4 ? 'grid-cols-2 max-w-[640px]' : 'grid-cols-3 max-w-[720px]'}`}>
+            <div className={`grid gap-3 sm:gap-4 w-full short:max-w-[400px] ${uploadPhotoCount === 4 ? 'grid-cols-2 max-w-[640px]' : 'grid-cols-3 max-w-[720px]'}`}>
               {[...Array(uploadPhotoCount)].map((_, i) => (
                 <div
                   key={i}
@@ -151,7 +154,7 @@ const SelectMethod = () => {
                         type="button"
                         onClick={() => handleDeleteUploaded(i)}
                         aria-label={`Remove photo ${i + 1}`}
-                        className="absolute top-1.5 right-1.5 w-9 h-9 flex items-center justify-center bg-black/55 hover:bg-star rounded-full text-white transition-colors cursor-pointer"
+                        className="absolute top-1.5 right-1.5 w-10 h-10 flex items-center justify-center bg-black/55 hover:bg-star rounded-full text-white transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" strokeWidth={2} />
                       </button>
@@ -173,13 +176,13 @@ const SelectMethod = () => {
 
             {uploadedFiles.length > 0 && <FilterPicker value={uploadFilter} onChange={setUploadFilter} />}
 
-            <div className="flex flex-wrap justify-center gap-3">
+            <div className="flex flex-wrap justify-center gap-2 sm:gap-3">
               <BackButton onClick={handleUploadBack} />
               {uploadedFiles.length < uploadPhotoCount ? (
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 h-12 px-7 stitched rounded-full bg-denim hover:bg-[#1d2547] text-white text-base font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 h-12 px-7 max-[379px]:px-4 stitched rounded-full bg-denim hover:bg-[#1d2547] text-white text-base font-semibold transition-colors cursor-pointer"
                 >
                   <Upload className="w-4 h-4" strokeWidth={2.5} />
                   Choose photos
@@ -188,7 +191,7 @@ const SelectMethod = () => {
                 <button
                   type="button"
                   onClick={handleUploadNext}
-                  className="inline-flex items-center gap-2 h-12 px-7 stitched rounded-full bg-star hover:bg-[#7d0a20] text-white text-base font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 h-12 px-7 max-[379px]:px-4 stitched rounded-full bg-star hover:bg-[#7d0a20] text-white text-base font-semibold transition-colors cursor-pointer"
                 >
                   Pick a frame
                   <ArrowRight className="w-4 h-4" strokeWidth={2.5} />

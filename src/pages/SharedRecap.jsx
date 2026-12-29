@@ -6,7 +6,7 @@ import { KEEP_DAYS, loadRecap } from '../utils/cloudRecap';
 import Recap from './Recap';
 
 const Message = ({ title, text, action, onAction }) => (
-  <div className="bg-fabric min-h-screen flex items-center justify-center px-5">
+  <div className="bg-fabric min-h-dvh flex items-center justify-center px-5">
     <div className="max-w-md text-center space-y-5" role="status">
       <h1 className="font-display text-4xl sm:text-5xl leading-[1.05] text-star">{title}</h1>
       <p className="text-lg text-wood/80">{text}</p>

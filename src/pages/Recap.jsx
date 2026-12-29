@@ -131,7 +131,7 @@ const Recap = () => {
 
   if (!hasPhotos) {
     return (
-      <div className="bg-fabric min-h-screen flex items-center justify-center px-5">
+      <div className="bg-fabric min-h-dvh flex items-center justify-center px-5">
         <div className="max-w-md text-center space-y-5">
           <h1 className="font-display text-4xl sm:text-5xl leading-[1.05] text-star">No photos here yet</h1>
           <p className="text-lg text-wood/80">Photos only show up in the browser that took them. Start a session to make some.</p>
@@ -149,12 +149,12 @@ const Recap = () => {
   }
 
   return (
-    <div className="relative min-h-screen text-wood">
+    <div className="relative min-h-dvh text-wood">
       <div className="bg-fabric fixed inset-0" aria-hidden="true" />
 
       <main className="relative">
         {/* Hasil cetak + simpan */}
-        <section className="mx-auto max-w-[1040px] min-h-screen px-5 pt-24 pb-14 lg:py-10 grid gap-10 lg:gap-16 lg:grid-cols-[auto_400px] lg:justify-center items-center">
+        <section className="mx-auto max-w-[1040px] min-h-dvh px-5 max-[359px]:px-4 pt-24 pb-14 lg:py-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:gap-16 lg:grid-cols-[auto_400px] short:grid-cols-[auto_minmax(0,1fr)] short:gap-8 short:items-start lg:justify-center items-center">
           <div className="flex flex-col items-center gap-6">
             <motion.div
               initial={{ opacity: 0, y: -40, rotate: 3 }}
@@ -166,7 +166,7 @@ const Recap = () => {
               <PrintPreview
                 tab={activeTab}
                 gifIndex={gifIndex}
-                className={activeTab === 'gif' ? 'w-[min(74vw,400px)]' : 'h-[min(66vh,105vw)] lg:h-[70vh] max-h-[640px]'}
+                className={activeTab === 'gif' ? 'w-[min(74vw,400px)] short:w-[min(38vw,400px)]' : 'h-[min(66svh,105vw)] lg:h-[70svh] min-h-[250px] max-h-[640px]'}
               />
             </motion.div>
 
@@ -177,7 +177,7 @@ const Recap = () => {
                   type="button"
                   onClick={() => setActiveTab(id)}
                   aria-pressed={activeTab === id}
-                  className={`inline-flex items-center gap-2 h-11 px-5 rounded-full text-base font-semibold transition-colors cursor-pointer ${activeTab === id ? 'bg-denim text-white' : 'text-wood/75 hover:bg-flax/60'}`}
+                  className={`inline-flex items-center gap-2 h-11 px-5 max-[359px]:px-3.5 rounded-full text-base font-semibold transition-colors cursor-pointer ${activeTab === id ? 'bg-denim text-white' : 'text-wood/75 hover:bg-flax/60'}`}
                 >
                   <Icon className="w-4 h-4" strokeWidth={2.25} />
                   {label}

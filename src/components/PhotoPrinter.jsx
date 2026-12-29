@@ -52,7 +52,7 @@ const PhotoPrinter = ({ printKey, children }) => {
   return (
     <div className="pt-9 sm:pt-10 [perspective:1100px]">
       <div className="relative flex flex-col items-center [transform-style:preserve-3d]">
-        <div className="printer self-stretch -mx-2.5 sm:-mx-8">
+        <div className="printer self-stretch -mx-5 sm:-mx-8">
           <motion.div
             className="absolute inset-0 [transform-style:preserve-3d]"
             animate={printing ? { x: [0, -1, 1, 0] } : { x: 0 }}
@@ -64,7 +64,7 @@ const PhotoPrinter = ({ printKey, children }) => {
 
             <div className="printer-front">
               <div className="stitched !absolute inset-0 rounded-[inherit] text-flax" />
-              <div className="absolute inset-x-4 sm:inset-x-6 top-3 sm:top-4 flex items-center justify-between gap-2">
+              <div className="absolute inset-x-3.5 sm:inset-x-6 top-3 sm:top-4 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 sm:gap-2 font-display text-lg sm:text-2xl leading-none text-white [text-shadow:0_1px_0_#e8c8cf,0_2px_0_#5f0717,0_4px_5px_rgba(0,0,0,0.35)]">
                   <svg viewBox="-24 -24 48 48" className="w-6 h-6 sm:w-8 sm:h-8 drop-shadow-[0_3px_2px_rgba(0,0,0,0.35)]" aria-hidden="true">
                     <path d={STAR} fill="#E9DABD" stroke="#fff" strokeWidth="3" strokeLinejoin="round" />

@@ -13,7 +13,7 @@ function App() {
   return (
     <PhotographyProvider>
       <Router>
-        <div className="bg-silk min-h-screen text-wood selection:bg-cashmere selection:text-wood">
+        <div className="bg-silk min-h-dvh text-wood selection:bg-cashmere selection:text-wood">
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/select-method" element={<SelectMethod />} />

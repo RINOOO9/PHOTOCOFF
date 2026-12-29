@@ -60,18 +60,18 @@ const SelectFrame = () => {
   };
 
   return (
-    <div className="min-h-screen bg-silk flex flex-col font-sans relative">
+    <div className="min-h-dvh bg-silk flex flex-col font-sans relative">
       {/* Decorative background image */}
       <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0 bg-fixed"
+        className="fixed inset-0 bg-cover bg-center bg-no-repeat pointer-events-none z-0"
         style={{ backgroundImage: "url('/bg_soft.webp')" }}
       />
 
-      <main className="relative z-10 flex-1 p-3 sm:p-4 md:p-6 max-w-[1100px] mx-auto w-full flex flex-col gap-4 sm:gap-6">
+      <main className="relative z-10 flex-1 px-3 pt-6 pb-8 sm:p-4 md:p-6 max-w-[1100px] mx-auto w-full flex flex-col gap-4 sm:gap-6">
         <div className="text-center space-y-1.5 sm:space-y-2 flex-shrink-0">
-          <h1 className="text-2xl sm:text-3xl md:text-5xl font-display text-star">Select Your Frame</h1>
-          <p className="text-wood/60 font-sans text-[10px] sm:text-[11px] md:text-[13px] max-w-xl mx-auto leading-relaxed">
-            Click on a frame design to select and arrange your captured photos.
+          <h1 className="text-[34px] leading-[1.05] sm:text-4xl md:text-5xl font-display text-star">Select Your Frame</h1>
+          <p className="text-wood/75 font-sans text-base max-w-xl mx-auto leading-snug text-balance">
+            Tap a picture to arrange your photos, or press Select to use it as is.
           </p>
         </div>
 
@@ -97,8 +97,8 @@ const SelectFrame = () => {
                   className="absolute inset-0 w-full h-full object-contain p-2"
                 />
                 <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                  <span className="bg-white/90 text-wood px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[9px] sm:text-[10px] font-bold tracking-widest uppercase shadow-sm">
-                    Arrange Photos
+                  <span className="bg-white/90 text-wood px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-sm font-bold shadow-sm">
+                    Arrange photos
                   </span>
                 </div>
               </div>
@@ -134,42 +134,46 @@ const SelectFrame = () => {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative bg-[#FDFBF9] w-full max-w-2xl rounded-[18px] sm:rounded-[24px] shadow-2xl p-4 sm:p-6 md:p-8 flex flex-col max-h-[90vh]"
+              className="relative bg-[#FDFBF9] w-full max-w-2xl rounded-[18px] sm:rounded-[24px] shadow-2xl p-4 sm:p-6 md:p-8 short:p-4 flex flex-col max-h-[94dvh]"
             >
               <button 
                 onClick={() => setIsModalOpen(false)}
-                className="absolute top-4 right-4 sm:top-6 sm:right-6 text-wood/50 hover:text-wood transition-colors cursor-pointer"
+                aria-label="Close"
+                className="absolute top-2 right-2 sm:top-4 sm:right-4 short:top-2 short:right-2 w-11 h-11 rounded-full flex items-center justify-center text-wood/60 hover:text-wood transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5 sm:w-6 sm:h-6" />
+                <X className="w-6 h-6" />
               </button>
 
-              <div className="text-center mb-4 sm:mb-8">
-                <h2 className="text-xl sm:text-3xl font-serif text-wood font-medium">Arrange Your Photos</h2>
-                <p className="text-[10px] sm:text-xs text-wood/60 mt-1.5 sm:mt-2 font-sans">Select the photo order for your final composition.</p>
+              <div className="text-center px-9 mb-4 sm:mb-8 short:mb-3">
+                <h2 className="text-[22px] leading-tight sm:text-3xl short:text-[22px] font-serif text-wood font-medium">Arrange Your Photos</h2>
+                <p className="text-sm text-wood/70 mt-1 sm:mt-2 short:hidden font-sans">Select the photo order for your final composition.</p>
               </div>
 
               <div className="flex-1 overflow-y-auto min-h-0 px-1 sm:px-2">
-                <div className={`grid gap-3 sm:gap-4 ${photoCount === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                <div className={`grid gap-2.5 sm:gap-4 short:gap-2.5 short:grid-cols-2 ${photoCount === 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
                   {photoMapping.map((photoIndex, slotIndex) => (
-                    <div key={slotIndex} className="bg-white rounded-lg sm:rounded-xl p-2 sm:p-3 shadow-sm border border-wood/5 flex flex-col gap-2 sm:gap-3">
-                      <div className="text-[9px] sm:text-[10px] font-bold tracking-widest text-wood/40 uppercase">Slot {slotIndex + 1}</div>
-                      <div style={{ aspectRatio: getPhotoShape(photoCount).ratio }} className="w-full relative bg-wood/5 rounded-md sm:rounded-lg overflow-hidden border border-wood/10">
+                    <div key={slotIndex} className="bg-white rounded-lg sm:rounded-xl p-2 sm:p-3 short:p-2 shadow-sm border border-wood/5 grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1 sm:flex sm:flex-col sm:items-stretch sm:gap-3 short:grid short:items-center short:gap-x-3 short:gap-y-1">
+                      <div className="text-sm font-semibold text-wood/70 leading-none">Slot {slotIndex + 1}</div>
+                      <div style={{ aspectRatio: getPhotoShape(photoCount).ratio }} className="w-full relative bg-wood/5 rounded-md sm:rounded-lg overflow-hidden border border-wood/10 max-sm:row-span-2 max-sm:row-start-1 short:row-span-2 short:row-start-1">
                         {photoIndex !== null && photos[photoIndex] ? (
                           <img src={photos[photoIndex]} className="w-full h-full object-cover" alt="" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-wood/20 text-[10px] sm:text-xs">Empty</div>
+                          <div className="w-full h-full flex items-center justify-center text-wood/50 text-sm">Empty</div>
                         )}
                       </div>
                       <div className="flex gap-1.5 sm:gap-2">
                         {photos.map((_, i) => (
                           <button
                             key={i}
+                            type="button"
+                            aria-label={`Use photo ${i + 1} in slot ${slotIndex + 1}`}
+                            aria-pressed={photoIndex === i}
                             onClick={() => {
                               const newMapping = [...photoMapping];
                               newMapping[slotIndex] = i;
                               setPhotoMapping(newMapping);
                             }}
-                            className={`flex-1 py-1 sm:py-1.5 rounded-md text-[9px] sm:text-[10px] font-bold transition-colors cursor-pointer ${photoIndex === i ? 'bg-wood text-white' : 'bg-wood/5 text-wood/50 hover:bg-wood/10'}`}
+                            className={`flex-1 h-10 rounded-lg text-base font-bold transition-colors cursor-pointer ${photoIndex === i ? 'bg-wood text-white' : 'bg-wood/5 text-wood/70 hover:bg-wood/10'}`}
                           >
                             {i + 1}
                           </button>
@@ -180,13 +184,13 @@ const SelectFrame = () => {
                 </div>
               </div>
 
-              <div className="mt-4 sm:mt-8 flex justify-end flex-shrink-0">
+              <div className="mt-4 sm:mt-8 short:mt-3 flex justify-end flex-shrink-0">
                 <button
                   onClick={handleConfirm}
-                  className="bg-[#530F0E] text-white px-5 sm:px-8 py-2.5 sm:py-3 rounded-full text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase shadow-lg hover:bg-[#3f0b0a] transition-all flex items-center gap-2 cursor-pointer"
+                  className="bg-[#530F0E] text-white max-sm:w-full h-12 px-8 rounded-full text-sm font-bold uppercase shadow-lg hover:bg-[#3f0b0a] transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   Confirm Frame
-                  <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <Check className="w-4 h-4" strokeWidth={2.5} />
                 </button>
               </div>
             </motion.div>
